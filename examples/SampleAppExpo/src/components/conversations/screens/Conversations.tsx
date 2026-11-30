@@ -1,6 +1,6 @@
 import {CometChat} from '@cometchat/chat-sdk-react-native';
 import React, {useCallback, useContext, useRef, useState} from 'react';
-import {TouchableOpacity, View, Platform} from 'react-native';
+import {Alert, TouchableOpacity, View, Platform} from 'react-native';
 import {
   Icon,
   CometChatAvatar,
@@ -21,7 +21,6 @@ import {RootStackParamList} from '../../../navigation/types';
 import AccountCircle from '../../../assets/icons/AccountCircle';
 import AddComment from '../../../assets/icons/AddComment';
 import InfoIcon from '../../../assets/icons/InfoIcon';
-import Logout from '../../../assets/icons/Logout';
 import {navigate, navigationRef} from '../../../navigation/NavigationService';
 import {AppConstants, SCREEN_CONSTANTS} from '../../../utils/AppConstants';
 import Builder from '../../../assets/icons/Builder';
@@ -29,6 +28,13 @@ import { useConfig, useConfigStore } from '../../../config/store'; // adjust imp
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Reset from '../../../assets/icons/Reset';
 import AiIcon from '../../../assets/icons/AiIcon';
+import {
+  APP_LANGUAGES,
+  DIRECTION_LABEL_KEYS,
+  KitDirection,
+  RtlSettingsContext,
+  languageLabel,
+} from '../../../utils/rtlSettings';
 
 type ChatNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -48,6 +54,26 @@ const Conversations: React.FC<{}> = ({}) => {
     CometChatUIKit.loggedInUser,
   ).current;
   const { t } = useCometChatTranslation();
+  const rtl = useContext(RtlSettingsContext);
+  // Native three-way choosers for the two RTL switches (Language, Kit direction).
+  const chooseLanguage = () =>
+    Alert.alert(
+      t('APP_LANGUAGE'),
+      t('APP_LANGUAGE_CHOOSER_MESSAGE'),
+      APP_LANGUAGES.map(l => ({
+        text: languageLabel(l, t),
+        onPress: () => rtl.chooseLanguage(l),
+      })),
+    );
+  const chooseKitDirection = () =>
+    Alert.alert(
+      t('APP_KIT_DIRECTION'),
+      t('APP_KIT_DIRECTION_CHOOSER_MESSAGE'),
+      (Object.keys(DIRECTION_LABEL_KEYS) as KitDirection[]).map(d => ({
+        text: t(DIRECTION_LABEL_KEYS[d]),
+        onPress: () => rtl.chooseKitDirection(d),
+      })),
+    );
 
   const [isConfigUpdated, setIsConfigUpdated] = useState(false);
   const messageDeliveryAndReadReceipts = useConfig(
@@ -185,62 +211,141 @@ const Conversations: React.FC<{}> = ({}) => {
         />
       </View>
 
-      <View
-        style={{
-          position: 'absolute',
-          top: tooltipPositon.current.pageY,
-          left: tooltipPositon.current.pageX,
-          zIndex: 9999,
-        }}>
-        <TooltipMenu
-          visible={tooltipVisible}
-          onClose={() => {
-            setTooltipVisible(false);
-          }}
-          onDismiss={() => {
-            setTooltipVisible(false);
-          }}
-          event={{
-            nativeEvent: tooltipPositon.current,
-          }}
-          menuItems={[
-            {
-              text: t('CREATE_CONVERSATION'),
-              onPress: () => {
-                navigation.navigate('CreateConversation');
-              },
+      {/* TooltipMenu is a Modal: it opens its own window and places the menu from `event`.
+          No positioned wrapper here: one stayed in the tree over the header avatar (at 0,0
+          after the stack remounts on a Kit-direction change) and took its taps on iOS. */}
+      <TooltipMenu
+        visible={tooltipVisible}
+        onClose={() => {
+          setTooltipVisible(false);
+        }}
+        onDismiss={() => {
+          setTooltipVisible(false);
+        }}
+        event={{
+          nativeEvent: tooltipPositon.current,
+        }}
+        menuItems={[
+          {
+            text: t('CREATE_CONVERSATION'),
+            onPress: () => {
+              navigation.navigate('CreateConversation');
+            },
+            icon: (
+              <AddComment
+                height={24}
+                width={24}
+                color={theme.color.textPrimary}></AddComment>
+            ),
+            textColor: theme.color.textPrimary,
+            iconColor: theme.color.textPrimary,
+          },
+          {
+            text: t('AI_ASSISTANTS'),
+            onPress: () => {
+              navigation.navigate(SCREEN_CONSTANTS.AI_AGENTS);
+            },
+            icon: (
+              <AiIcon
+                height={24}
+                width={24}
+                color={theme.color.textPrimary}></AiIcon>
+            ),
+            textColor: theme.color.textPrimary,
+            iconColor: theme.color.textPrimary,
+          },
+          {
+            text: t('SAVED_MESSAGES'),
+            onPress: () => {
+              setTooltipVisible(false);
+              navigation.navigate(SCREEN_CONSTANTS.SAVED_MESSAGES);
+            },
+            icon: (
+              <Icon
+                name='bookmark'
+                height={24}
+                width={24}
+                color={theme.color.textPrimary}
+              />
+            ),
+            textColor: theme.color.textPrimary,
+            iconColor: theme.color.textPrimary,
+          },
+          {
+            text: loggedInUser?.getName() || t('APP_USER'),
+            onPress: () => {
+              setTooltipVisible(false);
+            },
+            icon: (
+              <AccountCircle
+                height={24}
+                width={24}
+                color={theme.color.textPrimary}></AccountCircle>
+            ),
+            textColor: theme.color.textPrimary,
+            iconColor: theme.color.textPrimary,
+          },
+          {
+            text: t('APP_LANGUAGE_MENU_ITEM').replace('{language}', languageLabel(rtl.language, t)),
+            onPress: () => {
+              setTooltipVisible(false);
+              chooseLanguage();
+            },
+            icon: <Icon name='translate' size={24} height={24} width={24} color={theme.color.textPrimary} />,
+          },
+          {
+            text: t('APP_KIT_DIRECTION_MENU_ITEM').replace(
+              '{direction}',
+              t(DIRECTION_LABEL_KEYS[rtl.kitDirection]),
+            ),
+            onPress: () => {
+              setTooltipVisible(false);
+              chooseKitDirection();
+            },
+            icon: <Icon name='format-list-bulleted' size={24} height={24} width={24} color={theme.color.textPrimary} />,
+          },
+          {
+            text: t('LOGOUT'),
+            onPress: () => {
+              handleLogout();
+            },
+            // The kit's named icon: logout is directional and mirrors in RTL by itself.
+            icon: <Icon name='logout' size={24} height={24} width={24} color={theme.color.error} />,
+            textColor: theme.color.error,
+            iconColor: theme.color.error,
+          },
+          {
+            // Version digits stay 0-9: a version is an identifier, not a count.
+            text: t('APP_VERSION').replace('{version}', AppConstants.versionNumber.replace(/^V/i, '')),
+            onPress: () => {},
+            icon: (
+              <InfoIcon
+                height={24}
+                width={24}
+                color={theme.color.textPrimary}></InfoIcon>
+            ),
+          },
+          isConfigUpdated
+            ? {
+              text: t('APP_RESET_TO_DEFAULT'),
+              onPress: handleResetConfig,
               icon: (
-                <AddComment
+                <Reset
                   height={24}
                   width={24}
-                  color={theme.color.textPrimary}></AddComment>
+                  color={theme.color.textPrimary}
+                />
               ),
               textColor: theme.color.textPrimary,
               iconColor: theme.color.textPrimary,
-            },
-            {
-              text: t('AI_ASSISTANTS'),
+            }
+            : {
+              text: t('APP_BUILDER_LIVE_PREVIEW'),
               onPress: () => {
-                navigation.navigate(SCREEN_CONSTANTS.AI_AGENTS);
+                navigation.navigate(SCREEN_CONSTANTS.QR_SCREEN);
               },
               icon: (
-                <AiIcon
-                  height={24}
-                  width={24}
-                  color={theme.color.textPrimary}></AiIcon>
-              ),
-              textColor: theme.color.textPrimary,
-              iconColor: theme.color.textPrimary,
-            },
-            {
-              text: 'Saved Messages',
-              onPress: () => {
-                setTooltipVisible(false);
-                navigation.navigate(SCREEN_CONSTANTS.SAVED_MESSAGES);
-              },
-              icon: (
-                <Icon
-                  name='bookmark'
+                <Builder
                   height={24}
                   width={24}
                   color={theme.color.textPrimary}
@@ -249,76 +354,8 @@ const Conversations: React.FC<{}> = ({}) => {
               textColor: theme.color.textPrimary,
               iconColor: theme.color.textPrimary,
             },
-            {
-              text: loggedInUser?.getName() || 'User',
-              onPress: () => {
-                setTooltipVisible(false);
-              },
-              icon: (
-                <AccountCircle
-                  height={24}
-                  width={24}
-                  color={theme.color.textPrimary}></AccountCircle>
-              ),
-              textColor: theme.color.textPrimary,
-              iconColor: theme.color.textPrimary,
-            },
-            {
-              text: t('LOGOUT'),
-              onPress: () => {
-                handleLogout();
-              },
-              icon: (
-                <Logout
-                  height={24}
-                  width={24}
-                  color={theme.color.error}></Logout>
-              ),
-              textColor: theme.color.error,
-              iconColor: theme.color.error,
-            },
-            {
-              text: AppConstants.versionNumber,
-              onPress: () => {},
-              icon: (
-                <InfoIcon
-                  height={24}
-                  width={24}
-                  color={theme.color.textPrimary}></InfoIcon>
-              ),
-            },
-            isConfigUpdated
-              ? {
-                text: 'Reset to Default',
-                onPress: handleResetConfig,
-                icon: (
-                  <Reset
-                    height={24}
-                    width={24}
-                    color={theme.color.textPrimary}
-                  />
-                ),
-                textColor: theme.color.textPrimary,
-                iconColor: theme.color.textPrimary,
-              }
-              : {
-                text: 'Builder Live Preview',
-                onPress: () => {
-                  navigation.navigate(SCREEN_CONSTANTS.QR_SCREEN);
-                },
-                icon: (
-                  <Builder
-                    height={24}
-                    width={24}
-                    color={theme.color.textPrimary}
-                  />
-                ),
-                textColor: theme.color.textPrimary,
-                iconColor: theme.color.textPrimary,
-              },
-          ]}
-        />
-      </View>
+        ]}
+      />
     </View>
   );
 };

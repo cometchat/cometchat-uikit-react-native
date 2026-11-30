@@ -10,6 +10,7 @@ import {
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useTheme } from "../theme";
 import { CometChatTheme } from "../theme/type";
+import { useRtlMirror } from "../shared/helper/layoutDirection";
 
 /**
  * React‑Native skeleton list with animated shimmer.
@@ -137,6 +138,8 @@ const useRowShapes = (fill: string) =>
 
 export const Skeleton: React.FC<SkeletonProps> = ({ style }) => {
   const theme = useTheme();
+  // ENG-41390: SVG shapes and the shimmer use fixed x positions; flip the whole skeleton in RTL.
+  const rtlMirror = useRtlMirror();
 
   /** Resolved style helpers (with theme‑fallback). */
   const get = <K extends keyof SkeletonStyle>(key: K) =>
@@ -180,7 +183,7 @@ export const Skeleton: React.FC<SkeletonProps> = ({ style }) => {
     <ScrollView
       scrollEnabled={false}
       showsVerticalScrollIndicator={false}
-      style={{ backgroundColor: get("containerBackgroundColor") }}
+      style={[{ backgroundColor: get("containerBackgroundColor") }, rtlMirror]}
     >
       {/* Bottom gradient layer */}
       <Svg height={TOTAL_HEIGHT} width={SCREEN_WIDTH} fill="none" preserveAspectRatio="xMidYMid meet">

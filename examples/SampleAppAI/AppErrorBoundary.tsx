@@ -1,5 +1,13 @@
 import React from 'react';
 import { View, Text, StyleSheet, Appearance, Button } from 'react-native';
+import { getCurrentLanguage } from '@cometchat/chat-uikit-react-native';
+import { appTranslations } from './src/utils/appTranslations';
+
+// This boundary wraps <App/> and so sits outside CometChatI18nProvider: read the language the
+// provider last applied (the saved app language, or the device language for 'auto') and look the
+// text up directly. Before the provider has run this is 'en'.
+const translate = (key: string) =>
+  appTranslations[getCurrentLanguage()]?.[key] ?? appTranslations.en[key];
 
 interface State {
   hasError: boolean;
@@ -46,13 +54,13 @@ class AppErrorBoundary extends React.Component<Props, State> {
       return (
         <View style={styles.container}>
           <View style={styles.card}>
-            <Text style={styles.title}>Something went wrong</Text>
+            <Text style={styles.title}>{translate('APP_ERROR_TITLE')}</Text>
              {/* Uncomment the next line to show the error message */}
             {/* <Text style={styles.errorText}>
               {this.state.error ? this.state.error.toString() : 'Unknown error'}
             </Text> */}
             <View style={styles.buttonContainer}>
-              <Button title="Retry" onPress={this.handleRetry} color={this.state.colorScheme === 'dark' ? "#bbbbbb" : "#333333"} />
+              <Button title={translate('APP_RETRY')} onPress={this.handleRetry} color={this.state.colorScheme === 'dark' ? "#bbbbbb" : "#333333"} />
             </View>
           </View>
         </View>

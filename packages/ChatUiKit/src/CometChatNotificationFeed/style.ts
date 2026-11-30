@@ -257,7 +257,7 @@ export const getNotificationFeedStyleLight = (
       borderRadius: spacing.radius.max,
       position: "absolute",
       top: spacing.spacing.s3,
-      left: spacing.spacing.s2,
+      start: spacing.spacing.s2,
     },
     unreadIndicatorColor: color.primary,
 

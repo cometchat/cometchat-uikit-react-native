@@ -208,7 +208,7 @@ export const getConversationStyleLight = (
         },
       },
       backButtonIconContainerStyle: {
-        paddingRight: spacing.spacing.s1,
+        paddingEnd: spacing.spacing.s1,
       },
     } as const
   );

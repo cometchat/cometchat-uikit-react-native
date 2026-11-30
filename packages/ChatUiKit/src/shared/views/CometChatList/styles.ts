@@ -27,7 +27,7 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   closeButton: {
-    marginRight: 10,
+    marginEnd: 10,
   },
   headerRightContainer: {
     flexDirection: "row",
@@ -43,7 +43,7 @@ const styles = StyleSheet.create({
     paddingVertical:8,
   },
   selectedCountText: {
-    paddingLeft: 10,
+    paddingStart: 10,
   },
   searchBox: {
     height: 40,
@@ -59,20 +59,20 @@ const styles = StyleSheet.create({
   backButtonStyle: {
     width: 20,
     height: 20,
-    marginRight: 10,
+    marginEnd: 10,
   },
   searchTextStyle: {
     flex: 1,
     padding: 5,
     fontSize: 17,
     fontWeight: "400",
-    marginLeft: 8,
+    marginStart: 8,
     alignSelf: "center",
   },
   searchButtonStyle: {
     width: 16,
     height: 16,
-    marginLeft: 11,
+    marginStart: 11,
     marginTop: 10,
     marginBottom: 10,
   },
@@ -101,8 +101,8 @@ const styles = StyleSheet.create({
   dividerStyle: {
     height: 1,
     width: "100%",
-    marginLeft: 16,
-    marginRight: 16,
+    marginStart: 16,
+    marginEnd: 16,
   },
   listContainerStyle: {
     width: "100%",

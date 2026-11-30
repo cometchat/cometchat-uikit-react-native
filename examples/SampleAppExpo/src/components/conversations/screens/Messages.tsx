@@ -452,7 +452,7 @@ const Messages: React.FC<Props> = ({ route, navigation }) => {
       // Add info option first
       if (group && loggedInUser) {
         menuOptions.push({
-          text: 'Group Info',
+          text: t('GROUP_INFO'),
           onPress: () => {
             navigation.navigate('GroupInfo', { group });
           },
@@ -460,7 +460,7 @@ const Messages: React.FC<Props> = ({ route, navigation }) => {
         });
       } else if (localUser && !localUser.getBlockedByMe()) {
         menuOptions.push({
-          text: 'User Info',
+          text: t('USER_INFO'),
           onPress: () => {
             navigation.navigate('UserInfo', { user: localUser });
           },
@@ -470,7 +470,7 @@ const Messages: React.FC<Props> = ({ route, navigation }) => {
 
       // Then add search option
       menuOptions.push({
-        text: 'Search',
+        text: t('SEARCH'),
         onPress: () => {
           if (group) {
             navigation.navigate('SearchMessages', { group });
@@ -483,7 +483,7 @@ const Messages: React.FC<Props> = ({ route, navigation }) => {
 
       return menuOptions;
     };
-  }, [navigation, group, localUser, theme, agentic, loggedInUser]);
+  }, [navigation, group, localUser, theme, agentic, loggedInUser, t]);
 
 
   const getMentionsTap = useCallback(() => {

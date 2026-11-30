@@ -18,6 +18,10 @@ import {
 } from "../../formatters";
 import { useCometChatTranslation } from "../../resources/CometChatLocalizeNew";
 import { isTextElement, isViewElement } from "../../utils/elementType";
+import { hasVisibleDigit, messageDirection } from "../../helper/textDirection";
+
+// A mention token (<@uid:x> / <@all:x>): drawn as a name the raw text doesn't hold.
+const MENTION_TOKEN = /<@(?:uid|all):/;
 
 // Pre-allocated style for view-based content wrapper (blockquotes, lists).
 const VIEW_BASED_WRAPPER_STYLE = { flexShrink: 1 as const };
@@ -139,9 +143,29 @@ export const CometChatTextBubbleText = (
     return finalText as string | JSX.Element;
   }, [text, textFormatters]);
 
+  // ENG-41314: the message aligns by its own language (first strong character), not by the
+  // chat's direction — an English message stays left in an RTL chat, Arabic goes right.
+  // Android ENG-58494: no letter but digits ("1123 + 456 = 579 !") reads LTR; with no direction
+  // Android laid the numbers out right to left in an RTL chat. Emoji / punctuation only: unchanged.
+  // Not with a mention: the token draws as a name (maybe Arabic) that `text` doesn't hold.
+  const dir = useMemo(
+    () => {
+      // An explicit text={null} skips the "" default.
+      const raw = text ?? "";
+      return messageDirection(raw) ?? (!MENTION_TOKEN.test(raw) && hasVisibleDigit(raw) ? "ltr" : null);
+    },
+    [text]
+  );
   const contentTextStyle = useMemo(
-    () => withMeasurableLineHeight(textStyle, formattedText),
-    [textStyle, formattedText]
+    () => {
+      const base = withMeasurableLineHeight(textStyle, formattedText);
+      if (!dir) return base;
+      // Defaults first: a caller's own textAlign (the group action pill centres) still wins.
+      // ENG-41385: "left" is the start edge — RN resolves it against the Yoga direction, and the
+      // container below already carries `direction: dir`. "right" here put Arabic at the left.
+      return [{ writingDirection: dir, textAlign: "left" } as TextStyle, base];
+    },
+    [textStyle, formattedText, dir]
   );
 
   // Reset state only when text actually changes
@@ -232,7 +256,9 @@ export const CometChatTextBubbleText = (
   const needsMeasurement = containerWidth !== null && !isViewBased && !measuredCacheRef.current[hiddenTextKey];
 
   return (
-    <View onLayout={onContainerLayout}>
+    // direction on the container too: textAlign alone can't move a content-sized Text that
+    // the RTL bubble lays out from the right (seen: "Quoted reply" stayed right on Android).
+    <View onLayout={onContainerLayout} style={dir ? { direction: dir } : undefined}>
       {/* Hidden measurement text - only render if we need to measure */}
       {needsMeasurement && (
         <Text

@@ -28,6 +28,8 @@ import { CometChat } from '@cometchat/chat-sdk-react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHeaderHeight } from '@react-navigation/elements';
+import { getKitDirection } from '../../utils/rtlSettings';
+import { withReason } from '../../utils/withReason';
 
 const AppCredentials: React.FC = () => {
   const [storedAppId, setStoredAppId] = useState<string>('');
@@ -133,15 +135,15 @@ const AppCredentials: React.FC = () => {
     // If the user has modified a field and cleared it (i.e. the input becomes empty),
     // show a toast message.
     if (!appId.trim()) {
-      showToast('Please enter App ID');
+      showToast(t('APP_ENTER_APP_ID_ERROR'));
       return;
     }
     if (!authKey.trim()) {
-      showToast('Please enter Auth Key');
+      showToast(t('APP_ENTER_AUTH_KEY_ERROR'));
       return;
     }
     if (!selectedRegion.trim()) {
-      showToast('Please select a region');
+      showToast(t('APP_SELECT_REGION_ERROR'));
       return;
     }
 
@@ -164,6 +166,8 @@ const AppCredentials: React.FC = () => {
         appId: newAppId,
         authKey: newAuthKey,
         region: newRegion,
+        // Keep the saved Kit direction: init without it would reset the kit to 'auto'.
+        layoutDirection: await getKitDirection(),
         subscriptionType: CometChat.AppSettings
           .SUBSCRIPTION_TYPE_ALL_USERS as UIKitSettings['subscriptionType'],
         // Offline support is on in the sample app (see AppConstants.offlineEnabled).
@@ -171,7 +175,7 @@ const AppCredentials: React.FC = () => {
       });
     } catch (error: any) {
       console.error('Failed to save credentials', error);
-      showToast(error?.message ?? 'Could not initialise with these credentials');
+      showToast(withReason(t('APP_INIT_FAILED'), error));
       return;
     }
 
@@ -268,7 +272,7 @@ const AppCredentials: React.FC = () => {
                         { color: theme.color.textSecondary },
                       ]}
                     >
-                      US
+                      {t('APP_REGION_US')}
                     </Text>
                   </View>
                 </TouchableOpacity>
@@ -302,7 +306,7 @@ const AppCredentials: React.FC = () => {
                         { color: theme.color.textSecondary },
                       ]}
                     >
-                      EU
+                      {t('APP_REGION_EU')}
                     </Text>
                   </View>
                 </TouchableOpacity>
@@ -336,7 +340,7 @@ const AppCredentials: React.FC = () => {
                         { color: theme.color.textSecondary },
                       ]}
                     >
-                      IN
+                      {t('APP_REGION_IN')}
                     </Text>
                   </View>
                 </TouchableOpacity>
@@ -351,7 +355,7 @@ const AppCredentials: React.FC = () => {
                   { color: theme.color.textPrimary, paddingBottom: 5 },
                 ]}
               >
-                APP ID
+                {t('APP_APP_ID_LABEL')}
               </Text>
               <TextInput
                 style={[
@@ -364,7 +368,7 @@ const AppCredentials: React.FC = () => {
                 ]}
                 value={appId}
                 onChangeText={setAppId}
-                placeholder="Enter the App ID"
+                placeholder={t('APP_APP_ID_PLACEHOLDER')}
                 placeholderTextColor={theme.color.textTertiary}
               />
             </View>
@@ -377,7 +381,7 @@ const AppCredentials: React.FC = () => {
                   { color: theme.color.textPrimary, paddingBottom: 5 },
                 ]}
               >
-                Auth Key
+                {t('APP_AUTH_KEY_LABEL')}
               </Text>
               <TextInput
                 style={[
@@ -390,7 +394,7 @@ const AppCredentials: React.FC = () => {
                 ]}
                 value={authKey}
                 onChangeText={setAuthKey}
-                placeholder="Enter the Auth Key"
+                placeholder={t('APP_AUTH_KEY_PLACEHOLDER')}
                 placeholderTextColor={theme.color.textTertiary}
               />
             </View>

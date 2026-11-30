@@ -67,13 +67,13 @@ export const getPinnedMessagesStyleLight = (
     flexDirection: "row",
     alignItems: "center",
     paddingTop: spacing.padding.p4,
-    paddingLeft: spacing.padding.p2,
+    paddingStart: spacing.padding.p2,
     paddingBottom: spacing.padding.p2,
   },
   titleStyle: {
     ...typography.heading1.bold,
     color: color.textPrimary,
-    paddingLeft: spacing.padding.p1,
+    paddingStart: spacing.padding.p1,
   },
   closeButtonIconStyle: {
     tintColor: color.iconPrimary,
@@ -115,7 +115,7 @@ export const getPinnedMessagesStyleLight = (
     senderNameStyle: {
       ...typography.body.medium,
       color: color.textHighlight,
-      marginLeft: spacing.margin.m2,
+      marginStart: spacing.margin.m2,
     },
     separatorStyle: {
       ...typography.caption1.regular,
@@ -134,11 +134,11 @@ export const getPinnedMessagesStyleLight = (
       width: 14,
     },
     savedIndicatorContainerStyle: {
-      marginLeft: spacing.margin.m1,
+      marginStart: spacing.margin.m1,
     },
     bubbleContainerStyle: {
       // Lines the bubble up under the sender name rather than the avatar.
-      marginLeft: spacing.spacing.s10,
+      marginStart: spacing.spacing.s10,
     },
   },
   emptyStateStyle: {

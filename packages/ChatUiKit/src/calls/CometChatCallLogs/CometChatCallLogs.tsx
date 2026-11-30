@@ -30,6 +30,8 @@ import { DeepPartial, ValueOf } from "../../shared/helper/types";
 import { CometChatTooltipMenu, MenuItemInterface } from "../../shared/views/CometChatTooltipMenu";
 import { JSX } from "react";
 import { useCometChatTranslation, useLocalizedDate, LocalizedDateHelper } from "../../shared";
+import { LayoutDirectionContext, directionStyle, useComponentLayoutDirection, TEXT_START } from "../../shared/helper/layoutDirection";
+import { stripBidiControls } from "../../shared/helper/textDirection";
 
 const listenerId = "callEventListener_" + Date.now() + "_" + (++__listenerIdCounter);
 const CometChatCalls = CallingPackage.CometChatCalls;
@@ -40,6 +42,8 @@ const CometChatCalls = CallingPackage.CometChatCalls;
  * @interface CometChatCallLogsConfigurationInterface
  */
 export interface CometChatCallLogsConfigurationInterface {
+  /** Lays this component out `"ltr"` or `"rtl"`, overriding the kit's global `layoutDirection`. Not set = inherit. */
+  layoutDirection?: "ltr" | "rtl";
   /** Custom component to render as the leading view for each call log item */
   LeadingView?: (call?: any) => JSX.Element;
   /** Custom component to render as the title view for each call log item */
@@ -139,6 +143,8 @@ export const CometChatCallLogs = (props: CometChatCallLogsConfigurationInterface
     addOptions,
     options,
   } = props;
+  // ENG-41333: own setting → enclosing component → global; drives the root and the context.
+  const direction = useComponentLayoutDirection(props.layoutDirection);
 
   const [list, setList] = useState<any[]>([]);
   const [listState, setListState] = useState<"loading" | "error" | "done">("loading");
@@ -429,19 +435,22 @@ export const CometChatCallLogs = (props: CometChatCallLogsConfigurationInterface
               }}
             />
           )}
-          <View>
+          {/* flex: 1 pushes the call button to the end edge in LTR and RTL; a
+              marginStart: "auto" on the TouchableOpacity alone did not under per-view RTL. */}
+          <View style={{ flex: 1 }}>
             {TitleView ? (
               TitleView(item)
             ) : (
               <Text
                 style={[
+                  TEXT_START,
                   mergedCallLogsStyle.itemStyle.titleTextStyle,
                   callStatus === "missed"
                     ? mergedCallLogsStyle.itemStyle.missedCallTitleTextStyle
                     : {},
                 ]}
               >
-                {title}
+                {stripBidiControls(title)}
               </Text>
             )}
             <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
@@ -466,7 +475,7 @@ export const CometChatCallLogs = (props: CometChatCallLogsConfigurationInterface
               {SubtitleView ? (
                 SubtitleView(item)
               ) : (
-                <Text style={mergedCallLogsStyle.itemStyle.subTitleTextStyle}>
+                <Text style={[TEXT_START, mergedCallLogsStyle.itemStyle.subTitleTextStyle]}>
                   {formatDate(
                     item["initiatedAt"] * 1000,
                     datePattern ?? LocalizedDateHelper.patterns.callLogs
@@ -481,7 +490,7 @@ export const CometChatCallLogs = (props: CometChatCallLogsConfigurationInterface
             <TouchableOpacity
               onPress={() => onPress(item)}
               style={{
-                marginLeft: "auto",
+                marginStart: "auto",
               }}
             >
               <Icon
@@ -567,8 +576,10 @@ export const CometChatCallLogs = (props: CometChatCallLogsConfigurationInterface
   }, [theme, listState]);
 
   return (
+    <LayoutDirectionContext.Provider value={direction}>
     <View
       style={{
+        ...directionStyle(direction),
         backgroundColor: theme.color.background1,
         height: "100%",
         width: "100%",
@@ -682,5 +693,6 @@ export const CometChatCallLogs = (props: CometChatCallLogsConfigurationInterface
       )}
       {/* End tooltip menu */}
     </View>
+    </LayoutDirectionContext.Provider>
   );
 };

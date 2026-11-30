@@ -24,6 +24,7 @@ import { applyOfflineSetting, prepareOfflineSupport, startOfflineSupport } from 
 import { isOfflineOn } from "../offline/gate";
 import { sendWithStatePromise } from "../offline/send";
 import { UIKitSettings } from "./UIKitSettings";
+import { CometChatLayoutDirection, setGlobalLayoutDirection } from "../helper/layoutDirection";
 
 export class CometChatUIKit {
   static uiKitSettings: UIKitSettings;
@@ -42,6 +43,8 @@ export class CometChatUIKit {
     CometChatUIKit.uiKitSettings = {
       ...uiKitSettings,
     };
+    // Only when given: an init without one must not undo an earlier setLayoutDirection().
+    if (uiKitSettings.layoutDirection !== undefined) setGlobalLayoutDirection(uiKitSettings.layoutDirection);
     // Plain init(): clear any ai-agent settings so the Calls SDK uses plain init().
     CometChatUIKit.callsInitSettings = null;
     var appSetting = new CometChat.AppSettingsBuilder()
@@ -129,6 +132,11 @@ export class CometChatUIKit {
       (settings.uiKit as { subscribePresenceForAllUsers?: boolean })
         ?.subscribePresenceForAllUsers ?? true;
 
+    // The file's uiKit.layoutDirection, as init()'s layoutDirection: applied only when given.
+    const layoutDirection = (settings.uiKit as { layoutDirection?: CometChatLayoutDirection } | undefined)
+      ?.layoutDirection;
+    if (layoutDirection !== undefined) setGlobalLayoutDirection(layoutDirection);
+
     // Store internally so login/createUser/updateUser keep working
     CometChatUIKit.uiKitSettings = {
       appId: settings.appId,
@@ -139,6 +147,7 @@ export class CometChatUIKit {
         : undefined,
       // Same as init(): the kit's settings carry the offline setting the SDK was given.
       offline: (settings.chatSDK as { offline?: UIKitSettings["offline"] } | undefined)?.offline,
+      layoutDirection,
     };
 
     // Capture raw settings so the Calls SDK routes through initFromSettings (ai-agent).
@@ -181,6 +190,14 @@ export class CometChatUIKit {
         throw error;
       }
     );
+  }
+
+  /**
+   * Change the kit's layout direction after init. Applies to components created afterwards
+   * (reopen the screen); mounted components keep the direction they were created with.
+   */
+  static setLayoutDirection(layoutDirection: CometChatLayoutDirection) {
+    setGlobalLayoutDirection(layoutDirection);
   }
 
   static defaultExtensions: ExtensionsDataSource[] = [

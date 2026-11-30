@@ -1,4 +1,4 @@
-import React, { JSX, RefObject } from "react";
+import React, { JSX, RefObject, useState } from "react";
 import {
   ColorValue,
   TextInput,
@@ -12,6 +12,8 @@ import { CometChatTheme } from "../../../theme/type";
 import { CometChatUIEventHandler, CometChatUIEvents } from "../../events";
 import { ViewAlignment } from "../../constants/UIKitConstants";
 import { useCometChatTranslation } from "../../resources/CometChatLocalizeNew";
+import { composerHasLetters, useComposerTextAlign } from "../../helper/layoutDirection";
+import { useKeyboardDirection } from "../../helper/keyboardDirection";
 
 /**
  * Props for the CometChatMessageInput component.
@@ -23,6 +25,11 @@ export interface CometChatMessageInputInterface {
    * @type {string}
    */
   text?: string;
+  /**
+   * The raw input string behind `text` (the composer passes its formatted element as `text`).
+   * Decides whether the input has a letter yet, for the caret side when it has none.
+   */
+  plainText?: string;
   /**
    * Placeholder text for the input.
    *
@@ -107,6 +114,7 @@ export const CometChatMessageInput = (props: CometChatMessageInputInterface) => 
   const { t } = useCometChatTranslation()
   const {
     text = "",
+    plainText,
     placeHolderText = t("ENTER_YOUR_MESSAGE_HERE"),
     onChangeText,
     style,
@@ -119,13 +127,19 @@ export const CometChatMessageInput = (props: CometChatMessageInputInterface) => 
     VoiceRecordingButtonView,
     selection,
   } = props;
+  // ENG-57281: typed text by its own language; with no letter yet, the keyboard language's side
+  // while focused, else the kit's start edge (ENG-41384).
+  const [focused, setFocused] = useState(false);
+  const hasLetters = composerHasLetters(plainText ?? text);
+  const keyboard = useKeyboardDirection(focused && !hasLetters);
+  const inputAlign = useComposerTextAlign(hasLetters, keyboard);
 
   return (
     <View style={style?.containerStyle as ViewStyle}>
       <TextInput
         testID="cc-composer-input"
         ref={messageInputRef}
-        style={style?.textStyle as TextStyle}
+        style={[inputAlign, style?.textStyle as TextStyle]}
         onChangeText={onChangeText}
         placeholderTextColor={style?.placeHolderTextColor as ColorValue}
         multiline
@@ -134,11 +148,13 @@ export const CometChatMessageInput = (props: CometChatMessageInputInterface) => 
         onSelectionChange={onSelectionChange}
         selection={selection}
         onFocus={() => {
+          setFocused(true);
           CometChatUIEventHandler.emitUIEvent(CometChatUIEvents.hidePanel, {
             alignment: ViewAlignment.composerBottom,
             child: () => null, // Hide the panel content.
           });
         }}
+        onBlur={() => setFocused(false)}
       >
         {text}
       </TextInput>

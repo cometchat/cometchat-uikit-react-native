@@ -17,6 +17,7 @@ import { OFFLINE_STRING_KEYS } from '../../offline/notices';
 import { deepMerge } from '../../helper/helperFunctions';
 import { useCompTheme } from '../../../theme/hook';
 import { Icon } from '../../icons/Icon';
+import { fileSizeLabel } from '../../utils/fileSizeLabel';
 import { getFileTypeIcon, ATTACHMENT_COLLAPSED_LIMIT } from '../../constants/UIKitConstants';
 import { useCometChatTranslation } from '../../resources/CometChatLocalizeNew';
 import { groupAttachments } from '../../utils/groupAttachments';
@@ -43,9 +44,9 @@ function formatFileSize(bytes?: number): string {
   // Missing/invalid size (e.g. an attachment reconstructed without a size field) → no label,
   // so the row shows just the extension instead of "undefined B".
   if (typeof bytes !== 'number' || !isFinite(bytes) || bytes <= 0) return '';
-  if (bytes >= 1_048_576) return `${(bytes / 1_048_576).toFixed(1)} MB`;
-  if (bytes >= 1_024) return `${Math.round(bytes / 1_024)} KB`;
-  return `${bytes} B`;
+  if (bytes >= 1_048_576) return fileSizeLabel('FILE_SIZE_MB', (bytes / 1_048_576).toFixed(1));
+  if (bytes >= 1_024) return fileSizeLabel('FILE_SIZE_KB', Math.round(bytes / 1_024));
+  return fileSizeLabel('FILE_SIZE_BYTES', bytes);
 }
 
 function getExtension(name: string): string {
@@ -241,7 +242,7 @@ export function CometChatFilesBubble({
                 : { paddingVertical: S.padding.p3, paddingHorizontal: S.padding.p3 }),
             }}
             accessibilityRole="button"
-            accessibilityLabel={`Download ${file.getName()}`}
+            accessibilityLabel={t('DOWNLOAD_FILE_NAMED').replace('{name}', () => file.getName())}
           >
             {/* Colored file type icon */}
             <Icon name={getFileTypeIcon(file.getName())} size={S.spacing.s8} />

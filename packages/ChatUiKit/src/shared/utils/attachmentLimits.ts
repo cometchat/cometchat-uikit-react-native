@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { localizeDigits } from '../helper/LocalizedDateHelper';
 import { CometChat } from '@cometchat/chat-sdk-react-native';
 import {
   DEFAULT_MAX_ATTACHMENT_COUNT,
@@ -103,7 +104,7 @@ export function acceptPickedAttachments<T>(
   const remaining = Math.max(0, maxCount - existingCount);
   if (files.length > remaining) {
     // Over the limit → drop the ENTIRE pick (already-staged files are untouched).
-    showToast(t('ATTACHMENT_COUNT_EXCEEDED').replace('{max}', String(maxCount)));
+    showToast(t('ATTACHMENT_COUNT_EXCEEDED').replace('{max}', localizeDigits(String(maxCount))));
     return [];
   }
   return files;
@@ -127,7 +128,7 @@ export async function toastAttachmentRejection(
     const { fileSizeMax } = await getFileUploadLimits();
     showToast(
       t('ATTACHMENT_SIZE_EXCEEDED')
-        .replace('{max}', `${Math.round(fileSizeMax / 1024 / 1024)} MB`)
+        .replace('{max}', localizeDigits(t('FILE_SIZE_MB').replace('{size}', String(Math.round(fileSizeMax / 1024 / 1024)))))
     );
     return;
   }

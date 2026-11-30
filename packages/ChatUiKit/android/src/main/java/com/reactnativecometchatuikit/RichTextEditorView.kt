@@ -149,6 +149,17 @@ class NoUnderlineURLSpan(url: String) : URLSpan(url) {
     }
 }
 
+/**
+ * ENG-57281: a toolbar alignment, kept as the SCREEN side the user picked ("left"/"right"/"center")
+ * so it survives the paragraph changing language, like iOS's UserAlignmentKey. Layout only knows
+ * NORMAL/OPPOSITE, which follow the paragraph's direction, so [alignment] is that side resolved for
+ * the paragraph's current direction; RichTextEditorView.applyUserAlignment re-resolves it (one span
+ * per paragraph) on every text change.
+ */
+data class ScreenAlignmentSpan(val side: String, private val resolved: Layout.Alignment) : AlignmentSpan {
+    override fun getAlignment(): Layout.Alignment = resolved
+}
+
 class RichTextEditorView(context: Context) : androidx.appcompat.widget.AppCompatEditText(context) {
 
     private var placeholder: String = ""
@@ -346,6 +357,81 @@ class RichTextEditorView(context: Context) : androidx.appcompat.widget.AppCompat
      * IME only when the resolved value actually changed — i.e. when the caret crosses a
      * code boundary, never mid-word in prose.
      */
+    /**
+     * ENG-57281: empty with no keyboard language, VIEW_START keeps the caret and hint at the kit's
+     * start edge (ENG-41384); otherwise TEXT_START aligns each paragraph by its own direction
+     * (FIRST_STRONG), so English starts on the left in an RTL composer and Arabic on the right in an
+     * LTR one, and a paragraph with no letter falls back to the keyboard's direction. A toolbar
+     * AlignmentSpan still wins over all of them.
+     */
+    private fun applyContentAlignment(s: CharSequence?) {
+        val keyboard = keyboardRtl
+        // Setters no-op when the raw value is unchanged (the getters return resolved values).
+        textAlignment = if (s.isNullOrEmpty() && keyboard == null) View.TEXT_ALIGNMENT_VIEW_START else View.TEXT_ALIGNMENT_TEXT_START
+        // ENG-57281: a paragraph with no letter yet (the empty editor, a new empty line) falls back to
+        // the keyboard language's direction, so its caret starts on that side: English at the left of
+        // an RTL composer, Arabic at the right of an LTR one. No keyboard language, the layout's.
+        textDirection = when (keyboard) {
+            true -> View.TEXT_DIRECTION_FIRST_STRONG_RTL
+            false -> View.TEXT_DIRECTION_FIRST_STRONG_LTR
+            null -> View.TEXT_DIRECTION_FIRST_STRONG
+        }
+    }
+
+    // ==================== Keyboard language (ENG-57281) ====================
+
+    /** The keyboard's language. A seam so tests can stand in a keyboard. */
+    internal var keyboardLanguage: () -> String? = { KeyboardLanguageDirection.currentLanguage(context) }
+
+    /** Only while typing here: focused, in the focused window (not backgrounded, not under a dialog). */
+    private fun isTypingHere() = hasFocus() && hasWindowFocus()
+
+    /**
+     * Reads the keyboard while typing here; polls while the caret paragraph has no letter yet (the only
+     * time the keyboard decides a side). A new language re-aligns.
+     */
+    private val keyboardWatcher = KeyboardDirectionWatcher(
+        post = { task, delay -> postDelayed(task, delay) },
+        cancel = { removeCallbacks(it) },
+        read = { if (isTypingHere()) KeyboardLanguageDirection.isRtl(keyboardLanguage()) else null },
+        shouldPoll = { isTypingHere() && firstStrongRtlAt(selectionStart) == null },
+        onChange = {
+            applyContentAlignment(text)
+            applyUserAlignment(text)
+            updatePlaceholderVisibility()
+        },
+    )
+
+    /**
+     * The keyboard language's direction, last read while focused: true RTL, false LTR, null no language
+     * seen yet. Kept on blur, and while a keyboard with no language (emoji, voice) is up, so nothing moves.
+     */
+    private val keyboardRtl: Boolean? get() = keyboardWatcher.last
+
+    /** Re-reads the keyboard while typing here and re-aligns when it moved; keeps polling while needed. */
+    private fun refreshKeyboardDirection() = keyboardWatcher.refresh()
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        // Backgrounded or covered: stop reading; back: catch a keyboard switched meanwhile.
+        if (hasWindowFocus) refreshKeyboardDirection() else keyboardWatcher.stop()
+    }
+
+    /**
+     * The hint keeps the kit's start edge (ENG-41384). Once the keyboard decides the empty editor's
+     * side, alignment is TEXT_START and the hint would follow its own letters, so a bidi mark of the
+     * layout's direction in front pins its paragraph direction.
+     */
+    private fun hintText(): String = when (keyboardRtl) {
+        null -> placeholder
+        else -> (if (layoutDirection == View.LAYOUT_DIRECTION_RTL) "\u200F" else "\u200E") + placeholder
+    }
+
+    override fun onRtlPropertiesChanged(layoutDirection: Int) {
+        super.onRtlPropertiesChanged(layoutDirection)
+        if (isInitialized) updatePlaceholderVisibility() // the hint's mark follows the layout
+    }
+
     private fun applyTypingTraits() {
         var flags = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_FLAG_MULTI_LINE
 
@@ -393,6 +479,14 @@ class RichTextEditorView(context: Context) : androidx.appcompat.widget.AppCompat
         setTextColor(Color.BLACK)
         setHintTextColor(Color.parseColor("#9E9E9E"))
         gravity = Gravity.TOP or Gravity.START
+        // ENG-41384: START above resolves against the text's own direction, so an English hint sat
+        // at the left of an RTL composer. VIEW_START uses the view's layout direction, which Fabric
+        // sets from Yoga (the kit's layoutDirection / forceRTL). No change in LTR.
+        textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+        // ENG-57281: once there is text, each paragraph aligns by its own first strong letter
+        // (applyContentAlignment); FIRST_STRONG falls back to the layout direction for a paragraph
+        // with no letters until the keyboard's language is known (refreshKeyboardDirection).
+        textDirection = View.TEXT_DIRECTION_FIRST_STRONG
         isFocusable = true
         isFocusableInTouchMode = true
         applyTypingTraits()
@@ -485,6 +579,10 @@ class RichTextEditorView(context: Context) : androidx.appcompat.widget.AppCompat
             }
 
             override fun afterTextChanged(s: Editable?) {
+                applyContentAlignment(s)
+                applyUserAlignment(s)
+                // The keyboard decides only a paragraph with no letter; typing letters reads nothing.
+                if (firstStrongRtlAt(selectionStart) == null) refreshKeyboardDirection() else keyboardWatcher.stop()
                 if (!isInternalChange) {
                     // enterKeyBehavior="sendMessage": intercept Enter key press.
                     // When a single newline is inserted (not part of a paste or list continuation),
@@ -1090,8 +1188,10 @@ class RichTextEditorView(context: Context) : androidx.appcompat.widget.AppCompat
 
         setOnFocusChangeListener { _, hasFocus ->
             if (hasFocus) {
+                refreshKeyboardDirection() // ENG-57281: an empty composer's caret on the keyboard's side
                 sendEvent("onEditorFocus", Arguments.createMap())
             } else {
+                keyboardWatcher.stop()
                 hideToolbar()
                 sendEvent("onEditorBlur", Arguments.createMap())
             }
@@ -1415,6 +1515,8 @@ class RichTextEditorView(context: Context) : androidx.appcompat.widget.AppCompat
 
         // Skip if not initialized yet (during construction)
         if (!isInitialized) return
+
+        keyboardWatcher.schedule() // ENG-57281: the caret may have moved onto an empty line
 
         // How many characters landed since the last selection change, measured against the length
         // recorded here rather than previousText. A keyboard (Gboard, composing mid-word) can run
@@ -1748,38 +1850,11 @@ class RichTextEditorView(context: Context) : androidx.appcompat.widget.AppCompat
         }
 
         // Draw blockquote vertical bars (continuous bar for merged adjacent quote lines)
-        // Same pattern as iOS: ▎ character is made invisible, bar is custom-drawn
+        // Same pattern as iOS: ▎ character is made invisible, bar is custom-drawn.
+        // RTL: each bar sits at its paragraph's start edge (right for Arabic), see quoteBarRects.
         if (textLayout != null) {
-            val plainText = text?.toString() ?: ""
-            val lines = plainText.split("\n")
-            // Merge adjacent quote lines into regions (startOffset, endOffset)
-            val quoteRegions = mutableListOf<Pair<Int, Int>>()
-            var offset = 0
-            for (line in lines) {
-                val lineEnd = offset + line.length
-                if (line.startsWith("▎")) {
-                    if (quoteRegions.isNotEmpty() && offset <= quoteRegions.last().second + 1) {
-                        quoteRegions[quoteRegions.lastIndex] = Pair(quoteRegions.last().first, lineEnd)
-                    } else {
-                        quoteRegions.add(Pair(offset, lineEnd))
-                    }
-                }
-                offset = lineEnd + 1 // +1 for the \n
-            }
-
-            for ((regionStart, regionEnd) in quoteRegions) {
-                val clampedEnd = regionEnd.coerceAtMost((text?.length ?: 0) - 1).coerceAtLeast(regionStart)
-                val firstLine = textLayout.getLineForOffset(regionStart)
-                val lastLine = textLayout.getLineForOffset(clampedEnd)
-
-                val topY = textLayout.getLineTop(firstLine).toFloat() + textBaseY
-                val bottomY = textLayout.getLineBottom(lastLine).toFloat() + textBaseY
-
-                val barWidth = 3f * density
-                val barX = paddingLeft.toFloat() + 1f
-                val barRadius = barWidth / 2f
-
-                val barRect = android.graphics.RectF(barX, topY, barX + barWidth, bottomY)
+            val barRadius = QUOTE_BAR_WIDTH_DP * density / 2f
+            for (barRect in quoteBarRects(textLayout, textBaseY)) {
                 codeBlockPaint.isAntiAlias = true
                 codeBlockPaint.style = Paint.Style.FILL
                 codeBlockPaint.strokeWidth = 0f
@@ -1796,6 +1871,60 @@ class RichTextEditorView(context: Context) : androidx.appcompat.widget.AppCompat
             val y = scrollY + height.toFloat() - bottomBorderPaint.strokeWidth / 2
             canvas.drawLine(0f, y, width.toFloat(), y, bottomBorderPaint)
         }
+    }
+
+    /**
+     * The blockquote bars onDraw paints, in view coordinates: one per run of adjacent quote lines
+     * of the same direction. Each paragraph's direction is its own (TEXT_DIRECTION_FIRST_STRONG,
+     * ENG-57281), and the layout puts the hidden "▎ " and its LeadingMarginSpan at that
+     * paragraph's start edge, so the side is read from the same layout: right for RTL.
+     */
+    internal fun quoteBarRects(textLayout: Layout, textBaseY: Float): List<android.graphics.RectF> {
+        val barWidth = QUOTE_BAR_WIDTH_DP * density
+        val lastIndex = (text?.length ?: 0) - 1
+        val isRtlAt = { offset: Int ->
+            textLayout.getParagraphDirection(textLayout.getLineForOffset(offset)) == Layout.DIR_RIGHT_TO_LEFT
+        }
+        return quoteBarRegions(text?.toString() ?: "", isRtlAt).map { region ->
+            val clampedEnd = region.end.coerceAtMost(lastIndex).coerceAtLeast(region.start)
+            val topY = textLayout.getLineTop(textLayout.getLineForOffset(region.start)).toFloat() + textBaseY
+            val bottomY = textLayout.getLineBottom(textLayout.getLineForOffset(clampedEnd)).toFloat() + textBaseY
+            val barX = quoteBarX(region.rtl, width, paddingLeft, paddingRight, barWidth)
+            android.graphics.RectF(barX, topY, barX + barWidth, bottomY)
+        }
+    }
+
+    internal data class QuoteBarRegion(val start: Int, val end: Int, val rtl: Boolean)
+
+    companion object {
+        internal const val QUOTE_BAR_WIDTH_DP = 3f
+
+        /**
+         * Runs of adjacent "▎" lines, as [start, end] offsets (end = the last line's end, before its
+         * \n). Adjacent lines merge into one bar only when [isRtlAt] gives them the same direction.
+         */
+        internal fun quoteBarRegions(text: String, isRtlAt: (Int) -> Boolean): List<QuoteBarRegion> {
+            val regions = mutableListOf<QuoteBarRegion>()
+            var offset = 0
+            for (line in text.split("\n")) {
+                val lineEnd = offset + line.length
+                if (line.startsWith("▎")) {
+                    val rtl = isRtlAt(offset)
+                    val last = regions.lastOrNull()
+                    if (last != null && offset <= last.end + 1 && last.rtl == rtl) {
+                        regions[regions.lastIndex] = last.copy(end = lineEnd)
+                    } else {
+                        regions.add(QuoteBarRegion(offset, lineEnd, rtl))
+                    }
+                }
+                offset = lineEnd + 1 // +1 for the \n
+            }
+            return regions
+        }
+
+        /** The bar's left x: just inside the paragraph's start edge (the right one for RTL). */
+        internal fun quoteBarX(rtl: Boolean, viewWidth: Int, paddingLeft: Int, paddingRight: Int, barWidth: Float): Float =
+            if (rtl) viewWidth - paddingRight - barWidth - 1f else paddingLeft + 1f
     }
 
     // Synchronous style detection - emits current active styles to JS
@@ -1923,13 +2052,7 @@ class RichTextEditorView(context: Context) : androidx.appcompat.widget.AppCompat
             }
 
             // Check alignment
-            spannable.getSpans(checkStart, checkEnd, AlignmentSpan.Standard::class.java).firstOrNull()?.let { span ->
-                alignment = when (span.alignment) {
-                    Layout.Alignment.ALIGN_CENTER -> "center"
-                    Layout.Alignment.ALIGN_OPPOSITE -> "right"
-                    else -> "left"
-                }
-            }
+            alignmentSideAt(checkStart, checkEnd)?.let { alignment = it }
             } // end else (textLen > 0)
         }
 
@@ -2105,13 +2228,13 @@ class RichTextEditorView(context: Context) : androidx.appcompat.widget.AppCompat
         var alignCenter = false
         var alignRight = false
 
-        spannable.getSpans(start, end, AlignmentSpan.Standard::class.java).firstOrNull()?.let { span ->
-            when (span.alignment) {
-                Layout.Alignment.ALIGN_CENTER -> {
+        alignmentSideAt(start, end)?.let { side ->
+            when (side) {
+                "center" -> {
                     alignLeft = false
                     alignCenter = true
                 }
-                Layout.Alignment.ALIGN_OPPOSITE -> {
+                "right" -> {
                     alignLeft = false
                     alignRight = true
                 }
@@ -3565,7 +3688,8 @@ class RichTextEditorView(context: Context) : androidx.appcompat.widget.AppCompat
     private fun updatePlaceholderVisibility() {
         val empty = isEffectivelyEmpty()
         // Restore or clear hint to control visibility
-        hint = if (empty && placeholder.isNotEmpty()) placeholder else null
+        val wanted = if (empty && placeholder.isNotEmpty()) hintText() else null
+        if (hint?.toString() != wanted) hint = wanted
     }
 
     fun setVariant(value: String) {
@@ -4575,16 +4699,112 @@ class RichTextEditorView(context: Context) : androidx.appcompat.widget.AppCompat
         outdent()
     }
 
+    // ENG-57281: Left/Right are the screen's sides, kept per paragraph (ScreenAlignmentSpan).
     fun onAlignLeftClick() {
-        setAlignment(Layout.Alignment.ALIGN_NORMAL)
+        setAlignment("left")
     }
 
     fun onAlignCenterClick() {
-        setAlignment(Layout.Alignment.ALIGN_CENTER)
+        setAlignment("center")
     }
 
     fun onAlignRightClick() {
-        setAlignment(Layout.Alignment.ALIGN_OPPOSITE)
+        setAlignment("right")
+    }
+
+    /** ENG-57281: the Layout alignment that shows screen [side] in the paragraph at [pos]. */
+    private fun resolveSide(side: String, pos: Int): Layout.Alignment = when (side) {
+        "center" -> Layout.Alignment.ALIGN_CENTER
+        "right" -> if (isRtlParagraphAt(pos)) Layout.Alignment.ALIGN_NORMAL else Layout.Alignment.ALIGN_OPPOSITE
+        else -> if (isRtlParagraphAt(pos)) Layout.Alignment.ALIGN_OPPOSITE else Layout.Alignment.ALIGN_NORMAL
+    }
+
+    /**
+     * ENG-57281: one ScreenAlignmentSpan per aligned paragraph, covering it exactly and resolved for
+     * its current direction. Typing Arabic into a Right line flips its direction, so OPPOSITE would
+     * now show on the left; Enter inside an aligned paragraph stretches its span over two
+     * paragraphs (both keep the choice, as before, but each needs its own resolution); a
+     * backspace-merge leaves two spans in one paragraph (the earlier one wins, as on iOS).
+     */
+    private fun applyUserAlignment(s: Editable?) {
+        s ?: return
+        val spans = s.getSpans(0, s.length, ScreenAlignmentSpan::class.java)
+        if (spans.isEmpty()) return
+        data class Placed(val start: Int, val end: Int, val span: ScreenAlignmentSpan)
+        val current = spans.map { Placed(s.getSpanStart(it), s.getSpanEnd(it), it) }.sortedBy { it.start }
+        val wanted = mutableListOf<Placed>()
+        var start = 0
+        while (true) {
+            val nl = android.text.TextUtils.indexOf(s, '\n', start)
+            val end = if (nl < 0) s.length else nl
+            // An empty paragraph keeps its choice on its own "\n" (see placeAlignment).
+            val (from, to) = if (end > start) start to end else if (nl >= 0) nl to nl + 1 else -1 to -1
+            if (from >= 0) {
+                current.filter { it.start < to && it.end > from }.minByOrNull { it.start }?.let {
+                    wanted.add(Placed(from, to, ScreenAlignmentSpan(it.span.side, resolveSide(it.span.side, start))))
+                }
+            }
+            if (nl < 0) break
+            start = nl + 1
+        }
+        // Layout reads the alignment once per span change, so a stale span is replaced, never mutated.
+        if (wanted == current) return
+        current.forEach { s.removeSpan(it.span) }
+        wanted.forEach { placeAlignment(s, it.span, it.start, it.end) }
+    }
+
+    /**
+     * ENG-57281: sets an alignment span on one paragraph. A paragraph with text gets a span over its
+     * text. An EMPTY paragraph has no text to hold a span (Android drops a zero-length
+     * EXCLUSIVE_EXCLUSIVE one), so its span covers its own terminating "\n" with an inclusive start:
+     * text typed into the empty line lands inside it and keeps the choice, while Enter at the end of
+     * the line above inserts at THAT line's "\n", before this span, so the new line stays unaligned.
+     * Layout reads a paragraph's spans from [paraStart, paraEnd incl. its "\n"), so the span shows
+     * on the empty line only.
+     */
+    private fun placeAlignment(s: Editable, span: ScreenAlignmentSpan, from: Int, to: Int) {
+        val holdsOnlyItsNewline = to - from == 1 && s[from] == '\n'
+        s.setSpan(span, from, to, if (holdsOnlyItsNewline) Spanned.SPAN_INCLUSIVE_EXCLUSIVE else Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+
+    /**
+     * ENG-57281: whether the paragraph at [pos] is right-to-left, the way the editor's FIRST_STRONG
+     * text direction resolves it: its first strong letter, else the keyboard language's direction,
+     * else the view's layout direction (applyContentAlignment).
+     */
+    private fun isRtlParagraphAt(pos: Int): Boolean =
+        firstStrongRtlAt(pos) ?: keyboardRtl ?: (layoutDirection == View.LAYOUT_DIRECTION_RTL)
+
+    /** ENG-57281: the first strong letter of the paragraph at [pos]: true RTL, false LTR, null none yet. */
+    private fun firstStrongRtlAt(pos: Int): Boolean? {
+        val t = text ?: return null
+        val p = pos.coerceIn(0, t.length)
+        var start = p
+        while (start > 0 && t[start - 1] != '\n') start--
+        var i = start
+        while (i < t.length && t[i] != '\n') {
+            when (Character.getDirectionality(t[i])) {
+                Character.DIRECTIONALITY_RIGHT_TO_LEFT, Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> return true
+                Character.DIRECTIONALITY_LEFT_TO_RIGHT -> return false
+            }
+            i++
+        }
+        return null
+    }
+
+    /** The toolbar alignment ("left"/"right"/"center") of the text in [from, to], or null if unaligned. */
+    internal fun alignmentSideAt(from: Int, to: Int): String? {
+        val spannable = text as? Spanned ?: return null
+        val span = spannable.getSpans(from, to, AlignmentSpan::class.java).firstOrNull() ?: return null
+        // The user's own choice; a plain AlignmentSpan (e.g. pasted in) is read for this paragraph.
+        return (span as? ScreenAlignmentSpan)?.side ?: screenSide(span.alignment, from)
+    }
+
+    /** ENG-57281: the screen side ("left"/"right"/"center") an AlignmentSpan shows at [pos]. */
+    private fun screenSide(alignment: Layout.Alignment, pos: Int): String = when (alignment) {
+        Layout.Alignment.ALIGN_CENTER -> "center"
+        Layout.Alignment.ALIGN_OPPOSITE -> if (isRtlParagraphAt(pos)) "left" else "right"
+        else -> if (isRtlParagraphAt(pos)) "right" else "left"
     }
 
     // ==================== Helper Methods ====================
@@ -5972,16 +6192,33 @@ class RichTextEditorView(context: Context) : androidx.appcompat.widget.AppCompat
         sendContentChange()
     }
 
-    fun setAlignment(alignment: Layout.Alignment) {
+    /** ENG-57281: [side] is the screen side ("left"/"right"/"center"), set on each selected paragraph. */
+    fun setAlignment(side: String) {
         val (lineStart, lineEnd) = getLineRange()
         val spannable = text as? Editable ?: return
 
         isInternalChange = true
         // Remove existing alignment spans
-        spannable.getSpans(lineStart, lineEnd, AlignmentSpan.Standard::class.java)
+        spannable.getSpans(lineStart, lineEnd, AlignmentSpan::class.java)
             .forEach { spannable.removeSpan(it) }
 
-        spannable.setSpan(AlignmentSpan.Standard(alignment), lineStart, lineEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        // One span per paragraph, each resolved for its own direction: a single span over an
+        // English and an Arabic line would show OPPOSITE on opposite sides.
+        var start = lineStart
+        while (start <= lineEnd) {
+            val nl = android.text.TextUtils.indexOf(spannable, '\n', start, lineEnd)
+            val end = if (nl < 0) lineEnd else nl
+            val span = ScreenAlignmentSpan(side, resolveSide(side, start))
+            if (end > start) {
+                placeAlignment(spannable, span, start, end)
+            } else if (nl >= 0) {
+                // An empty line inside the selection: typing into it later keeps the choice, as the
+                // single span over the whole selection did before.
+                placeAlignment(spannable, span, nl, nl + 1)
+            }
+            if (nl < 0) break
+            start = nl + 1
+        }
         isInternalChange = false
         sendContentChange()
         updateToolbarButtonStates()
@@ -6506,6 +6743,7 @@ class RichTextEditorView(context: Context) : androidx.appcompat.widget.AppCompat
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        keyboardWatcher.stop()
         hideToolbar()
         toolbarPopup = null
     }

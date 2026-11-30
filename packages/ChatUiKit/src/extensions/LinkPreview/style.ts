@@ -15,8 +15,8 @@ const getLinkPreviewBubbleStyle = (
     bodyStyle: {
       containerStyle: {
         //borderRadius: spacing.radius.r2,
-        borderBottomLeftRadius: spacing.radius.r2,
-        borderBottomRightRadius: spacing.radius.r2,
+        borderBottomStartRadius: spacing.radius.r2,
+        borderBottomEndRadius: spacing.radius.r2,
         padding: spacing.padding.p2,
         backgroundColor: color.extendedPrimary900,
         flex: 1,
@@ -39,8 +39,8 @@ const getLinkPreviewBubbleStyle = (
     },
     headerImageStyle: {
       alignSelf: "center",
-      borderTopLeftRadius: spacing.radius.r2,
-      borderTopRightRadius: spacing.radius.r2,
+      borderTopStartRadius: spacing.radius.r2,
+      borderTopEndRadius: spacing.radius.r2,
     },
     headerImageContainerStyle: {
       flex: 1,
@@ -48,8 +48,8 @@ const getLinkPreviewBubbleStyle = (
       flexDirection: 'row',
       justifyContent: "center",
       backgroundColor: color.extendedPrimary900,
-      borderTopLeftRadius: spacing.radius.r2,
-      borderTopRightRadius: spacing.radius.r2,
+      borderTopStartRadius: spacing.radius.r2,
+      borderTopEndRadius: spacing.radius.r2,
     },
   };
 };

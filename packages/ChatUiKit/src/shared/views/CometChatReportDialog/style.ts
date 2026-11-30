@@ -67,7 +67,7 @@ export const getReportDialogStyleLight = (
       paddingVertical: 10,
       paddingHorizontal: 16,
       marginBottom: 8,
-      marginRight: 8,
+      marginEnd: 8,
     },
     pillsTextStyle: {
       color: color.textPrimary,

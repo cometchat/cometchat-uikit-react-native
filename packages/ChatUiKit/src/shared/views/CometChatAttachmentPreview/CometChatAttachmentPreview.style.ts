@@ -21,7 +21,7 @@ export const getAttachmentPreviewStyle = (
   removeButton: {
     position: 'absolute' as const,
     top: 4,
-    right: 4,
+    end: 4,
     width: 18,
     height: 18,
     borderRadius: 9,

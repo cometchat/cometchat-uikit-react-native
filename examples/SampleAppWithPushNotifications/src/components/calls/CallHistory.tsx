@@ -5,7 +5,8 @@ import {
   useTheme,
   useCometChatTranslation,
   useLocalizedDate,
-  LocalizedDateHelper
+  LocalizedDateHelper,
+  localizeDigits,
 } from '@cometchat/chat-uikit-react-native';
 import React, { JSX, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Text, View } from 'react-native';
@@ -157,8 +158,12 @@ export const CallHistory = (props: { user?: any; group?: any }) => {
     const totalSeconds = Math.round(decimalMinutes * 60); // Convert to seconds
     const minutes = Math.floor(totalSeconds / 60); // Get whole minutes
     const seconds = totalSeconds % 60; // Get remaining seconds
-    return `${minutes} min  ${seconds} sec`;
-  }, []);
+    return localizeDigits(
+      t('APP_CALL_DURATION')
+        .replace('{minutes}', String(minutes))
+        .replace('{seconds}', String(seconds)),
+    );
+  }, [t]);
 
   
 

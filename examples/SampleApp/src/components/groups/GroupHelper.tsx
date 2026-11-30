@@ -12,6 +12,7 @@ import {
   CometChatBottomSheet,
   CometChatUIKitHelper,
   Icon,
+  pluralCountLabel,
   useCometChatTranslation,
   useTheme,
 } from '@cometchat/chat-uikit-react-native';
@@ -331,7 +332,7 @@ export const JoinGroupBottomSheet: React.FC<JoinGroupBottomSheetProps> = ({
   onJoinSuccess,
 }) => {
   const theme = useTheme();
-  const { t } = useCometChatTranslation()
+  const { t, language } = useCometChatTranslation();
   const [enteredPassword, setEnteredPassword] = useState('');
   const [isPasswordErrorVisible, setIsPasswordErrorVisible] = useState(false);
 
@@ -403,7 +404,7 @@ export const JoinGroupBottomSheet: React.FC<JoinGroupBottomSheetProps> = ({
                 theme.typography.caption1.medium,
                 {marginTop: 5, color: theme.color.textSecondary},
               ]}>
-              {groupToJoin.getMembersCount()} {t('MEMBERS')}
+              {pluralCountLabel(t, 'MEMBER_COUNT', groupToJoin.getMembersCount(), language)}
             </Text>
           </View>
 

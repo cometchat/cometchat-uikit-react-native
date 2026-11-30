@@ -17,6 +17,8 @@ import { CometChatTheme } from "../../theme/type";
 import { CometChatAvatar } from "../../shared/views/CometChatAvatar";
 import { useTheme } from "../../theme";
 import { Icon } from "../../shared/icons/Icon";
+import { localizeDigits } from "../../shared/helper/LocalizedDateHelper";
+import { useCometChatTranslation } from "../../shared/resources/CometChatLocalizeNew/useCometChatTranslationHook";
 
 /**
  *
@@ -152,6 +154,8 @@ export const PollsBubble = (props: PollsBubbleInterface) => {
     activeProgressBarTint,
   } = props;
   const theme = useTheme();
+  // The context language: the provider sets the global one in an effect, a render later.
+  const { language } = useCometChatTranslation();
   const [optionsList, setOptionsList] = useState<Array<{ id: any; value: any }>>([]);
   const [optionsMetaData, setOptionsMetaData] = useState<any>({});
   const [isLoading, setIsLoading] = useState(false);
@@ -227,10 +231,10 @@ export const PollsBubble = (props: PollsBubbleInterface) => {
     const secondavatarStyle = voteravatarStyle;
     const thirdavatarStyle = voteravatarStyle;
     if (secondavatarStyle && secondavatarStyle.containerStyle) {
-      Object.assign(secondavatarStyle.containerStyle, { marginLeft: -10 });
+      Object.assign(secondavatarStyle.containerStyle, { marginStart: -10 });
     }
     if (thirdavatarStyle && thirdavatarStyle.containerStyle) {
-      Object.assign(thirdavatarStyle.containerStyle, { marginLeft: -10 });
+      Object.assign(thirdavatarStyle.containerStyle, { marginStart: -10 });
     }
     // Ensure value is a string for rendering
     let optionText = typeof value === 'string' ? value : (value && value.value ? value.value : String(value));
@@ -292,7 +296,7 @@ export const PollsBubble = (props: PollsBubbleInterface) => {
               </View>
 
               <Text style={voteCountTextStyle}>
-                {optionsMetaData?.results?.options?.[id]?.count ?? 0}
+                {localizeDigits(String(optionsMetaData?.results?.options?.[id]?.count ?? 0), language)}
               </Text>
             </View>
           </View>
@@ -366,7 +370,7 @@ const style = StyleSheet.create({
     height: 20,
     width: 20,
     borderRadius: 20,
-    marginLeft: 10,
+    marginStart: 10,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -378,8 +382,8 @@ const style = StyleSheet.create({
     flexDirection: "row",
     position: "absolute",
     height: "100%",
-    borderTopLeftRadius: 6,
-    borderBottomLeftRadius: 6,
+    borderTopStartRadius: 6,
+    borderBottomStartRadius: 6,
   },
   centerPosition: {
     position: "absolute",

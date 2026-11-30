@@ -31,6 +31,8 @@ import {
 import Header from "./Header";
 import styles from "./styles";
 import { useCometChatTranslation } from "../../resources/CometChatLocalizeNew";
+import { withSectionHeaders } from "./sectionLetter";
+import { TEXT_START } from "../../helper/layoutDirection";
 import { isOfflineOn, offlineSdk, sdkConnected } from "../../offline/gate";
 import { OfflineHub } from "../../offline/OfflineHub";
 import { appendUnique, fetchTwoPhase, mergeSnapshotPage } from "../../offline/twoPhase";
@@ -1043,7 +1045,7 @@ export const CometChatList = React.forwardRef<CometChatListActionsInterface, Com
 
           return (
             <View key={`header_${headerLetter}_${index}`}>
-              <Text style={[styles.headerLetterStyle, listStyle?.sectionHeaderTextStyle]}>
+              <Text style={[TEXT_START, styles.headerLetterStyle, listStyle?.sectionHeaderTextStyle]}>
                 {headerLetter}
               </Text>
             </View>
@@ -1202,20 +1204,11 @@ export const CometChatList = React.forwardRef<CometChatListActionsInterface, Com
           </View>
         );
       } else {
-        let currentLetter = "";
-        const listWithHeaders: any[] = [];
         if (list.length) {
-          list.forEach((listItem: any) => {
-            const chr = listItem?.name && listItem.name[0].toUpperCase();
-            if (!hideStickyHeader && chr !== currentLetter && !ItemView) {
-              currentLetter = chr;
-              listWithHeaders.push({
-                value: currentLetter,
-                header: true,
-              });
-            }
-            listWithHeaders.push({ value: listItem, header: false });
-          });
+          const listWithHeaders: any[] =
+            hideStickyHeader || ItemView
+              ? list.map((listItem: any) => ({ value: listItem, header: false }))
+              : withSectionHeaders(list, (listItem: any) => listItem?.name);
 
           messageContainer = (
             <View style={styles.listContainerStyle}>
@@ -1271,6 +1264,9 @@ export const CometChatList = React.forwardRef<CometChatListActionsInterface, Com
                 }
                 keyboardShouldPersistTaps='always'
                 keyboardDismissMode={Platform.OS === 'ios' ? 'on-drag' : 'none'}
+                // ENG-40210: keep clipping off. FlatList defaults it ON for Android, where it detaches rows
+                // outside Fabric's mount queue and crashes on cold start (addViewAt IndexOutOfBounds).
+                removeClippedSubviews={false}
               />
             </View>
           );

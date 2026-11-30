@@ -26,6 +26,8 @@ import {
 import { CometChat } from '@cometchat/chat-sdk-react-native';
 import Video from 'react-native-video';
 import { Icon } from '../../icons/Icon';
+import { fileSizeLabel } from '../../utils/fileSizeLabel';
+import { localizeDigits } from '../../helper/LocalizedDateHelper';
 import { useTheme } from '../../../theme';
 import { useMediaOutOfReach, useOfflineMediaUri } from '../../offline/useOfflineMediaUri';
 import { mediaActionSource } from '../../offline/media';
@@ -33,6 +35,7 @@ import { MediaOutOfReachLabel } from '../../offline/OfflineViews';
 import { useCometChatTranslation } from '../../resources/CometChatLocalizeNew';
 import { ReactNativeZoomableView } from '../../libs/ImageZoom';
 import { clampIndex, isImageMime, isVideoMime, nextIndexForSwipe } from './mediaViewerUtils';
+import { directionStyle, useComponentLayoutDirection } from "../../helper/layoutDirection";
 
 /** Default: an item is previewable if it's an image or a video. A per-kind bubble (ImagesBubble /
  *  VideosBubble) overrides this so anything outside its own kind renders the "No preview" page. */
@@ -62,9 +65,9 @@ const { width: SCREEN_W } = Dimensions.get('window');
 
 function formatFileSize(bytes: number): string {
   if (!(bytes > 0)) return '';   // undefined / 0 / NaN → show nothing (not "undefined B")
-  if (bytes >= 1_048_576) return `${(bytes / 1_048_576).toFixed(1)} MB`;
-  if (bytes >= 1_024) return `${(bytes / 1_024).toFixed(0)} KB`;
-  return `${bytes} B`;
+  if (bytes >= 1_048_576) return fileSizeLabel('FILE_SIZE_MB', (bytes / 1_048_576).toFixed(1));
+  if (bytes >= 1_024) return fileSizeLabel('FILE_SIZE_KB', (bytes / 1_024).toFixed(0));
+  return fileSizeLabel('FILE_SIZE_BYTES', bytes);
 }
 
 
@@ -76,8 +79,10 @@ export const CometChatMediaViewer = ({
   message,
   canPreview = defaultCanPreview,
 }: CometChatMediaViewerProps) => {
-  const { t } = useCometChatTranslation();
+  const { t, language } = useCometChatTranslation();
   const theme = useTheme();
+  // Modal content is a new native root: give it the opener's direction (ENG-41333, §4.7).
+  const direction = useComponentLayoutDirection();
   const [currentIndex, setCurrentIndex] = useState(() => clampIndex(startIndex, mediaItems.length));
   const [mediaLoaded, setMediaLoaded] = useState(false);
   const [mediaError, setMediaError] = useState(false);
@@ -179,7 +184,7 @@ export const CometChatMediaViewer = ({
       ? `${current.getName().substring(0, 19)}…`
       : current.getName();
 
-  const counterLabel = `${currentIndex + 1} / ${mediaItems.length}`;
+  const counterLabel = localizeDigits(`${currentIndex + 1} / ${mediaItems.length}`, language);
 
   return (
     <Modal
@@ -189,7 +194,7 @@ export const CometChatMediaViewer = ({
       onRequestClose={onClose}
       statusBarTranslucent
     >
-      <View testID="media-viewer" style={styles.root}>
+      <View testID="media-viewer" style={[styles.root, directionStyle(direction)]}>
         {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity
@@ -197,7 +202,7 @@ export const CometChatMediaViewer = ({
             onPress={onClose}
             style={styles.headerBtn}
             accessibilityRole="button"
-            accessibilityLabel="Close viewer"
+            accessibilityLabel={t("CLOSE")}
           >
             <Icon name="arrow-back-fill" color="#fff" height={22} width={22} />
           </TouchableOpacity>
@@ -213,7 +218,7 @@ export const CometChatMediaViewer = ({
             onPress={handleDownload}
             style={styles.headerBtn}
             accessibilityRole="button"
-            accessibilityLabel="Download"
+            accessibilityLabel={t("DOWNLOAD")}
             disabled={downloadState === 'DOWNLOADING'}
           >
             {downloadState === 'DOWNLOADING' ? (
@@ -255,7 +260,7 @@ export const CometChatMediaViewer = ({
                 disabled={downloadState === 'DOWNLOADING'}
                 style={[styles.downloadBtn, { backgroundColor: theme.color.primary }]}
                 accessibilityRole="button"
-                accessibilityLabel="Download"
+                accessibilityLabel={t("DOWNLOAD")}
               >
                 {downloadState === 'DOWNLOADING' ? (
                   <ActivityIndicator color="#fff" size="small" />
@@ -346,7 +351,7 @@ export const CometChatMediaViewer = ({
             style={[styles.navArrow, styles.navLeft]}
             onPress={() => goTo(currentIndex - 1)}
             accessibilityRole="button"
-            accessibilityLabel="Previous"
+            accessibilityLabel={t("MEDIA_PREVIOUS")}
           >
             <Icon name="arrow-back-fill" color="#fff" height={24} width={24} />
           </TouchableOpacity>
@@ -356,7 +361,7 @@ export const CometChatMediaViewer = ({
             style={[styles.navArrow, styles.navRight]}
             onPress={() => goTo(currentIndex + 1)}
             accessibilityRole="button"
-            accessibilityLabel="Next"
+            accessibilityLabel={t("MEDIA_NEXT")}
           >
             <Icon name="arrow-forward-fill" color="#fff" height={24} width={24} />
           </TouchableOpacity>

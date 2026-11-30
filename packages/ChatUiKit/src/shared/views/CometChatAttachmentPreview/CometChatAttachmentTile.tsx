@@ -21,6 +21,9 @@ import { useCompTheme } from '../../../theme/hook';
 import { deepMerge } from '../../helper/helperFunctions';
 import { SelectedAttachment } from '../../modals/SelectedAttachment';
 import { Icon } from '../../icons/Icon';
+import { PLAYER_DIRECTION, PLAYER_TIME_ALIGN } from '../../helper/layoutDirection';
+import { localizeDigits } from '../../helper/LocalizedDateHelper';
+import { useCometChatTranslation } from '../../resources/CometChatLocalizeNew';
 import { getFileTypeIcon } from '../../constants/UIKitConstants';
 import { useLocalVideoThumbnail } from '../../utils/videoThumbnail';
 
@@ -145,6 +148,7 @@ const AudioAttachmentCard = ({
   removeButtonStyle?: ViewStyle;
 }) => {
   const theme = useTheme();
+  const { t, language } = useCometChatTranslation();
   const { fileId, file, uploadState, uploadProgress } = attachment;
 
   const [status, setStatus] = useState<'stopped' | 'playing' | 'paused'>('stopped');
@@ -311,7 +315,7 @@ const AudioAttachmentCard = ({
           backgroundColor: theme.color.background2,
           borderWidth: 1,
           borderColor: isError ? theme.color.error : theme.color.borderDefault,
-        }, audioCardStyle]}
+        }, audioCardStyle, PLAYER_DIRECTION]}
       >
         {/* Purple play/pause circle; LOADING dims it + spins the ring, ERROR shows the glyph. */}
         <TouchableOpacity
@@ -327,7 +331,7 @@ const AudioAttachmentCard = ({
             alignItems: 'center',
           }}
           accessibilityRole="button"
-          accessibilityLabel={status === 'playing' ? 'Pause audio' : 'Play audio'}
+          accessibilityLabel={status === 'playing' ? t('PAUSE_AUDIO') : t('PLAY_AUDIO')}
         >
           <Icon
             name={status === 'playing' ? 'pause-fill' : 'play-arrow-fill'}
@@ -361,7 +365,7 @@ const AudioAttachmentCard = ({
           <Text
             numberOfLines={1}
             ellipsizeMode="middle"
-            style={[{ ...theme.typography.body.medium, color: theme.color.neutral900, marginRight: theme.spacing.margin.m4 }, fileNameStyle]}
+            style={[{ ...theme.typography.body.medium, color: theme.color.neutral900, marginEnd: theme.spacing.margin.m4 }, fileNameStyle]}
           >
             {file.name}
           </Text>
@@ -373,12 +377,12 @@ const AudioAttachmentCard = ({
                 suppressHighlighting
                 style={{ ...theme.typography.caption2.medium, color: theme.color.error, marginTop: S.s0_5 }}
               >
-                {'Tap to retry'}
+                {t('NOTIFICATION_FEED_TAP_TO_RETRY')}
               </Text>
             ) : (
               // REJECTED (server denied) — remove-only, no retry.
               <Text style={{ ...theme.typography.caption2.regular, color: theme.color.error, marginTop: S.s0_5 }}>
-                {'Upload failed'}
+                {t('ATTACHMENT_UPLOAD_FAILED')}
               </Text>
             )
           ) : (
@@ -409,8 +413,8 @@ const AudioAttachmentCard = ({
                   }}
                 />
               </View>
-              <Text style={{ ...theme.typography.caption1.regular, color: theme.color.neutral600, marginTop: S.s0_5 }}>
-                {`${fmtTime(dispTime)}/${fmtTime(duration)}`}
+              <Text style={[PLAYER_TIME_ALIGN, { ...theme.typography.caption1.regular, color: theme.color.neutral600, marginTop: S.s0_5 }]}>
+                {localizeDigits(`${fmtTime(dispTime)}/${fmtTime(duration)}`, language)}
               </Text>
             </>
           )}
@@ -424,7 +428,7 @@ const AudioAttachmentCard = ({
           style={[{
             position: 'absolute',
             top: -theme.spacing.spacing.s2,
-            right: -theme.spacing.spacing.s2,
+            end: -theme.spacing.spacing.s2,
             width: theme.spacing.spacing.s6,
             height: theme.spacing.spacing.s6,
             borderRadius: theme.spacing.radius.r3,
@@ -435,7 +439,7 @@ const AudioAttachmentCard = ({
             alignItems: 'center',
           }, removeButtonStyle]}
           accessibilityRole="button"
-          accessibilityLabel="Remove attachment"
+          accessibilityLabel={t("ATTACHMENT_REMOVE")}
         >
           <Text style={{ ...theme.typography.caption2.regular, color: theme.color.staticWhite }}>{'✕'}</Text>
         </TouchableOpacity>
@@ -453,6 +457,7 @@ export const CometChatAttachmentTile = ({
   testID,
 }: CometChatAttachmentTileProps) => {
   const theme = useTheme();
+  const { t } = useCometChatTranslation();
   const compTheme = useCompTheme();
   const s = deepMerge(
     theme.attachmentTileStyles ?? {},
@@ -582,7 +587,7 @@ export const CometChatAttachmentTile = ({
             )}
           </View>
 
-          <View style={{ flex: 1, marginRight: theme.spacing.margin.m3 }}>
+          <View style={{ flex: 1, marginEnd: theme.spacing.margin.m3 }}>
             <Text
               numberOfLines={1}
               ellipsizeMode="middle"
@@ -598,12 +603,12 @@ export const CometChatAttachmentTile = ({
                   suppressHighlighting
                   style={{ ...theme.typography.caption2.medium, color: theme.color.error, marginTop: theme.spacing.margin.m0_5 }}
                 >
-                  {'Tap to retry'}
+                  {t('NOTIFICATION_FEED_TAP_TO_RETRY')}
                 </Text>
               ) : (
                 // REJECTED (server denied) — remove-only, no retry.
                 <Text style={{ ...theme.typography.caption2.regular, color: theme.color.error, marginTop: theme.spacing.margin.m0_5 }}>
-                  {'Upload failed'}
+                  {t('ATTACHMENT_UPLOAD_FAILED')}
                 </Text>
               )
             ) : (
@@ -624,7 +629,7 @@ export const CometChatAttachmentTile = ({
             style={[{
               position: 'absolute',
               top: -theme.spacing.spacing.s2,
-              right: -theme.spacing.spacing.s2,
+              end: -theme.spacing.spacing.s2,
               width: theme.spacing.spacing.s6,
               height: theme.spacing.spacing.s6,
               borderRadius: theme.spacing.radius.r3,
@@ -635,7 +640,7 @@ export const CometChatAttachmentTile = ({
               alignItems: 'center',
             }, s.removeButtonStyle]}
             accessibilityRole="button"
-            accessibilityLabel="Remove attachment"
+            accessibilityLabel={t("ATTACHMENT_REMOVE")}
           >
             <Text style={{ ...theme.typography.caption2.regular, color: theme.color.staticWhite }}>{'✕'}</Text>
           </TouchableOpacity>
@@ -758,7 +763,7 @@ export const CometChatAttachmentTile = ({
             activeOpacity={0.8}
             style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: theme.color.mediaErrorOverlay, justifyContent: 'center', alignItems: 'center' }}
             accessibilityRole="button"
-            accessibilityLabel="Retry upload"
+            accessibilityLabel={t("ATTACHMENT_RETRY")}
           >
             <View style={{ width: theme.spacing.spacing.s9, height: theme.spacing.spacing.s9, borderRadius: theme.spacing.radius.r5, backgroundColor: theme.color.error, justifyContent: 'center', alignItems: 'center' }}>
               <Icon name="retry" size={theme.spacing.spacing.s5} color={theme.color.staticWhite} />
@@ -788,7 +793,7 @@ export const CometChatAttachmentTile = ({
           style={[{
             position: 'absolute',
             top: -theme.spacing.spacing.s2,
-            right: -theme.spacing.spacing.s2,
+            end: -theme.spacing.spacing.s2,
             width: theme.spacing.spacing.s6,
             height: theme.spacing.spacing.s6,
             borderRadius: theme.spacing.radius.r3,
@@ -799,7 +804,7 @@ export const CometChatAttachmentTile = ({
             alignItems: 'center',
           }, s.removeButtonStyle]}
           accessibilityRole="button"
-          accessibilityLabel="Remove attachment"
+          accessibilityLabel={t("ATTACHMENT_REMOVE")}
         >
           <Text style={{ ...theme.typography.caption2.regular, color: theme.color.staticWhite }}>{'✕'}</Text>
         </TouchableOpacity>

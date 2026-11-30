@@ -12,6 +12,7 @@ import {
 import { enableScreens } from 'react-native-screens';
 enableScreens();
 import {
+  CometChatI18nProvider,
   CometChatIncomingCall,
   CometChatThemeProvider,
   CometChatUIEventHandler,
@@ -26,6 +27,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { CometChat } from '@cometchat/chat-sdk-react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
 import RootStackNavigator from './src/navigation/RootStackNavigator';
+import { appTranslations } from './src/utils/appTranslations';
 import { AppConstants } from './src/utils/AppConstants';
 import { requestAndroidPermissions } from './src/utils/helper';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -304,6 +306,8 @@ const AppContent = (): React.ReactElement => {
   // Once initialization is complete, render the main app UI.
   return (
     <CometChatThemeProvider>
+      {/* The app's own strings (appTranslations.ts); the language follows the device. */}
+      <CometChatI18nProvider translations={appTranslations}>
       <ThemedSafeArea>
         {/* Render the incoming call UI if the user is logged in and a call is received */}
         {isLoggedIn && callReceived && incomingCall.current ? (
@@ -327,6 +331,7 @@ const AppContent = (): React.ReactElement => {
           hasValidAppCredentials={hasValidAppCredentials}
         />
       </ThemedSafeArea>
+      </CometChatI18nProvider>
     </CometChatThemeProvider>
   );
 };

@@ -3,12 +3,17 @@ import { NativeModules, Text, TouchableOpacity, View } from "react-native";
 import { useTheme } from "../../../theme";
 import { Icon } from "../../icons/Icon";
 import { AnimatedAudioWaves } from "../CometChatAudioBubble/AnimatedAudioWaves";
+import { PLAYER_DIRECTION, PLAYER_TIME_ALIGN } from "../../helper/layoutDirection";
+import { localizeDigits } from "../../helper/LocalizedDateHelper";
+import { useCometChatTranslation } from "../../resources/CometChatLocalizeNew/useCometChatTranslationHook";
 
 export interface CometChatAudioPlayerInterface {
   totalDuration: number;
 }
 
 export const CometChatAudioPlayer = ({ totalDuration }: CometChatAudioPlayerInterface) => {
+  // The context language: the provider sets the global one in an effect, a render later.
+  const { language } = useCometChatTranslation();
   const [status, setStatus] = useState<"playing" | "paused" | "stopped">("stopped");
   const [currentTime, setCurrentTime] = useState(0);
   const audioBubbleStyles =
@@ -18,17 +23,18 @@ export const CometChatAudioPlayer = ({ totalDuration }: CometChatAudioPlayerInte
 
   const displayDuration = useCallback(
     () => (
-      <Text style={audioBubbleStyles?.playProgressTextStyle}>
-        {`${String(Math.floor((currentTime || 0) / 60)).padStart(2, "0")}:${String(
-          Math.floor((currentTime || 0) % 60)
-        ).padStart(2, "0")}`}
-        /
-        {`${String(Math.floor((totalDuration || 0) / 60)).padStart(2, "0")}:${String(
-          Math.floor((totalDuration || 0) % 60)
-        ).padStart(2, "0")}`}
+      <Text style={[PLAYER_TIME_ALIGN, audioBubbleStyles?.playProgressTextStyle]}>
+        {localizeDigits(
+          `${String(Math.floor((currentTime || 0) / 60)).padStart(2, "0")}:${String(
+            Math.floor((currentTime || 0) % 60)
+          ).padStart(2, "0")}/${String(Math.floor((totalDuration || 0) / 60)).padStart(2, "0")}:${String(
+            Math.floor((totalDuration || 0) % 60)
+          ).padStart(2, "0")}`,
+          language
+        )}
       </Text>
     ),
-    [currentTime, totalDuration]
+    [currentTime, totalDuration, language]
   );
 
   function clearTimeInterval() {
@@ -74,7 +80,7 @@ export const CometChatAudioPlayer = ({ totalDuration }: CometChatAudioPlayerInte
   }, []);
 
   return (
-    <View style={audioBubbleStyles?.playViewContainerStyle}>
+    <View style={[audioBubbleStyles?.playViewContainerStyle, PLAYER_DIRECTION]}>
       <TouchableOpacity
         style={audioBubbleStyles?.playIconContainerStyle}
         onPress={() => {

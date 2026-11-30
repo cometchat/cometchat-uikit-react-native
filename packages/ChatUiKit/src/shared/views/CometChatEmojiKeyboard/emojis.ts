@@ -5,7 +5,7 @@ export const Emojis = [
   {
     people: {
       id: "people",
-      name: t("SMILEY_PEOPLE"),
+      get name() { return t("SMILEY_PEOPLE"); },
       symbol: "Smileys",
       emojis: {
         grinning: {
@@ -1704,7 +1704,7 @@ export const Emojis = [
   {
     animals: {
       id: "animals_and_nature",
-      name: t("ANIMALES_NATURE"),
+      get name() { return t("ANIMALES_NATURE"); },
       symbol: "Animals",
       emojis: {
         dog: {
@@ -2467,7 +2467,7 @@ export const Emojis = [
   {
     food: {
       id: "food_and_drink",
-      name: t("FOOD_DRINK"),
+      get name() { return t("FOOD_DRINK"); },
       symbol: "Food",
       emojis: {
         green_apple: {
@@ -2950,7 +2950,7 @@ export const Emojis = [
   {
     activity: {
       id: "activity",
-      name: t("ACTIVITY"),
+      get name() { return t("ACTIVITY"); },
       symbol: "Activity",
       emojis: {
         soccer: {
@@ -3380,7 +3380,7 @@ export const Emojis = [
   {
     travel: {
       id: "travel_and_places",
-      name: t("TRAVEL_PLACES"),
+      get name() { return t("TRAVEL_PLACES"); },
       symbol: "Travel",
       emojis: {
         red_car: {
@@ -3876,7 +3876,7 @@ export const Emojis = [
   {
     objects: {
       id: "objects",
-      name: t("OBJECTS"),
+      get name() { return t("OBJECTS"); },
       symbol: "Objects",
       emojis: {
         watch: {
@@ -4771,7 +4771,7 @@ export const Emojis = [
   {
     symbols: {
       id: "symbols",
-      name: t("SYMBOLS"),
+      get name() { return t("SYMBOLS"); },
       symbol: "Symbols",
       emojis: {
         heart: {
@@ -5931,7 +5931,7 @@ export const Emojis = [
   {
     flags: {
       id: "flags",
-      name: t("FLAGS"),
+      get name() { return t("FLAGS"); },
       symbol: "Flags",
       emojis: {
         afghanistan: {

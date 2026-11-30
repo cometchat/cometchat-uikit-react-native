@@ -141,6 +141,7 @@ import { CometChatComposerErrorBanner } from '../shared/views/CometChatComposerE
 import { CometChatAttachmentTray } from '../shared/views/CometChatAttachmentPreview';
 import { CometChatMediaViewer } from '../shared/views/CometChatMediaViewer';
 import { StagedVideoDurationProbe } from '../shared/views/CometChatAttachmentPreview/StagedVideoDurationProbe';
+import { LayoutDirectionContext, directionStyle, useComponentLayoutDirection, useIosRtlScrollStart } from "../shared/helper/layoutDirection";
 
 const { FileManager, CommonUtil } = NativeModules;
 
@@ -351,6 +352,7 @@ interface EmojiButtonProps {
 }
 
 const EmojiButton = ({ user, group, composerIdMap, replyToMessage, closeReplyPreview, editorRef }: EmojiButtonProps) => {
+  const { t } = useCometChatTranslation();
   const [isPanelOpen, setIsPanelOpen] = React.useState(false);
   const [keyboardOpen, setKeyboardOpen] = React.useState(false);
   const theme = useTheme();
@@ -522,7 +524,7 @@ const EmojiButton = ({ user, group, composerIdMap, replyToMessage, closeReplyPre
     <TouchableOpacity
       onPress={togglePanel}
       style={Style.iconButton}
-      accessibilityHint='Opens the sticker panel'
+      accessibilityHint={t('OPEN_STICKER_PANEL')}
     >
       <Icon
         name={isPanelOpen ? "sticker-fill" : "sticker"}
@@ -608,6 +610,8 @@ export interface ComposerInputHandle {
 }
 
 export interface CometChatCompactMessageComposerInterface {
+  /** Lays this component out `"ltr"` or `"rtl"`, overriding the kit's global `layoutDirection`. Not set = inherit. */
+  layoutDirection?: "ltr" | "rtl";
   /**
    * Message composer identifier.
    * @type {string | number}
@@ -1252,6 +1256,10 @@ export const CometChatCompactMessageComposer = React.forwardRef(
       // path (no staging tray, no multi-upload/fan-out). Default true = multi-attachment.
       enableMultipleAttachments = true,
     } = props;
+    // ENG-41333: own setting → enclosing component → global; drives the root and the context.
+    const direction = useComponentLayoutDirection(props.layoutDirection);
+    // The rich-text toolbar opens at its start edge on iOS in RTL, recycled native view or not.
+    const toolbarScrollStart = useIosRtlScrollStart(direction);
 
     // The documented names (…ForOutgoingMessage[s]) were declared but never read, so only the
     // aliases had any effect. Honour both, documented name first. Sound is on by default:
@@ -2077,6 +2085,8 @@ export const CometChatCompactMessageComposer = React.forwardRef(
         
         // Clone and store formatter using tracking character as key (matching MessageComposer pattern)
         const newFormatter = CommonUtils.clone(formatter);
+        // Only the composer's copy draws the input box; the app's instance may also draw the list.
+        newFormatter.markAsComposerInput?.();
         // A formatter with no tracking character has no suggestion list, but it still takes part in
         // the send and edit-preview lifecycle — so key it by id instead of dropping it. The prefix
         // keeps it out of reach of the single-character lookup that opens the suggestion list.
@@ -3473,7 +3483,7 @@ export const CometChatCompactMessageComposer = React.forwardRef(
             flexDirection: 'row',
             alignItems: 'center',
             paddingTop: 5,
-            paddingLeft: 5,
+            paddingStart: 5,
             borderTopWidth: 1,
             borderTopColor: theme.color.borderDefault,
           }}
@@ -3486,7 +3496,7 @@ export const CometChatCompactMessageComposer = React.forwardRef(
           />
           <Text
             style={{
-              marginLeft: 5,
+              marginStart: 5,
               color: theme.color.textSecondary,
               ...theme.typography.caption1.regular,
             }}
@@ -3823,7 +3833,7 @@ export const CometChatCompactMessageComposer = React.forwardRef(
             <Icon name='info-fill' color={theme.color.error} height={16} width={16} />
             <Text
               style={{
-                marginLeft: 5,
+                marginStart: 5,
                 color: theme.color.error,
                 ...theme.typography.caption1.regular,
               }}
@@ -4998,7 +5008,7 @@ export const CometChatCompactMessageComposer = React.forwardRef(
         <Animated.View
           style={{
             width: micWidthAnim.interpolate({ inputRange: [0, 1], outputRange: [0, 24] }),
-            marginLeft: micWidthAnim.interpolate({ inputRange: [0, 1], outputRange: [-16, 0] }),
+            marginStart: micWidthAnim.interpolate({ inputRange: [0, 1], outputRange: [-16, 0] }),
             overflow: 'hidden' as const,
           }}
         >
@@ -5062,6 +5072,7 @@ export const CometChatCompactMessageComposer = React.forwardRef(
     ];
 
     return (
+      <LayoutDirectionContext.Provider value={direction}>
       <>
         {/* Modal for custom views */}
         <Modal
@@ -5088,7 +5099,7 @@ export const CometChatCompactMessageComposer = React.forwardRef(
           {...keyboardAvoidingViewProps}
         >
           {/* Outer wrapper with padding (matches Figma: Message Composer) */}
-          <View style={wrapperStyle}>
+          <View style={[wrapperStyle, directionStyle(direction)]}>
             {/* Error banner floats ABOVE the composer, over the message list. Anchored to the outer
                 wrapper (bottom:100%), NOT the bordered container which clips via overflow:hidden. */}
             <View
@@ -5185,8 +5196,8 @@ export const CometChatCompactMessageComposer = React.forwardRef(
                   titleStyle={{ color: theme.color.textHighlight as string }}
                   style={{
                     borderRadius: 8,
-                    borderLeftWidth: 3,
-                    borderLeftColor: theme.color.borderHighlight as string,
+                    borderStartWidth: 3,
+                    borderStartColor: theme.color.borderHighlight as string,
                     margin: theme.spacing?.padding?.p1 || 4,
                   }}
                 />
@@ -5377,6 +5388,7 @@ export const CometChatCompactMessageComposer = React.forwardRef(
                   }}>
                     <ScrollView
                       testID="toolbar-scrollview"
+                      {...toolbarScrollStart}
                       horizontal
                       showsHorizontalScrollIndicator={false}
                       contentContainerStyle={richTextToolbarStyles.toolbarScrollContent}
@@ -5516,6 +5528,7 @@ export const CometChatCompactMessageComposer = React.forwardRef(
           }}
         />
       </>
+      </LayoutDirectionContext.Provider>
     );
   }
 );

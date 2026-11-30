@@ -60,6 +60,7 @@ import { MessageEvents } from "../shared/events/messages";
 import { CometChatTextFormatter } from "../shared/formatters/CometChatTextFormatter";
 import { applyRawFormatters } from "../shared/formatters/applyRawFormatters";
 import { buildPinnedMessagesRequest } from "../shared/utils/PinnedMessagesHelper";
+import { LayoutDirectionContext, directionStyle, useComponentLayoutDirection } from "../shared/helper/layoutDirection";
 import { readListPage } from "../shared/offline/twoPhase";
 import { mediaActionSource, notifyMediaUnavailable } from "../shared/offline/media";
 import { useOfflineSessionEnded } from "../shared/offline/useOfflineSessionEnded";
@@ -111,6 +112,8 @@ const textOf = (message: CometChat.BaseMessage): string => {
 };
 
 export interface CometChatPinnedMessagesInterface {
+  /** Lays this component out `"ltr"` or `"rtl"`, overriding the kit's global `layoutDirection`. Not set = inherit. */
+  layoutDirection?: "ltr" | "rtl";
   /** 1-1 conversation. Mutually exclusive with `group`. */
   user?: CometChat.User;
   /** Group conversation. Mutually exclusive with `user`. */
@@ -183,6 +186,8 @@ export const CometChatPinnedMessages = (props: CometChatPinnedMessagesInterface)
     title,
     style,
   } = props;
+  // ENG-41333: own setting → enclosing component → global; drives the root and the context.
+  const direction = useComponentLayoutDirection(props.layoutDirection);
 
   const theme = useTheme() as CometChatTheme;
   const compTheme = useCompTheme();
@@ -865,7 +870,8 @@ export const CometChatPinnedMessages = (props: CometChatPinnedMessagesInterface)
   };
 
   return (
-    <View style={styles.containerStyle}>
+    <LayoutDirectionContext.Provider value={direction}>
+    <View style={[styles.containerStyle, directionStyle(direction)]}>
       {/* Back arrow LEADING the title, matching Group Info / User Info. This is a pushed
           full-screen route, not a modal, so a leading back is the right affordance — a
           trailing ✕ read as "dismiss a sheet". */}
@@ -1032,5 +1038,6 @@ export const CometChatPinnedMessages = (props: CometChatPinnedMessagesInterface)
 
       {ToastElement}
     </View>
+    </LayoutDirectionContext.Provider>
   );
 };

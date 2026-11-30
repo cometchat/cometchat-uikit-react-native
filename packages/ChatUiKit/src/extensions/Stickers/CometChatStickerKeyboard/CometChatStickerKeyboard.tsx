@@ -231,7 +231,7 @@ export const CometChatStickerKeyboard = (props: CometChatStickerKeyboardInterfac
         <Text
           style={[
             theme?.typography?.body.regular,
-            { color: theme.color.textTertiary, paddingLeft: 10 },
+            { color: theme.color.textTertiary, paddingStart: 10 },
           ]}
         >
           {activeStickerSetName}
@@ -258,7 +258,7 @@ export const CometChatStickerKeyboard = (props: CometChatStickerKeyboardInterfac
                   <TouchableOpacity
                     style={Styles.sectionListItemStyle}
                     onPress={() => onStickerSetClicked(item)}
-                    accessibilityLabel={`Sticker category ${item}`}
+                    accessibilityLabel={t('STICKER_CATEGORY_NAMED').replace('{name}', item)}
                     accessibilityRole='button'
                   >
                     {isActive && (

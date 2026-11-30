@@ -14,6 +14,10 @@ import { CometChatMediaViewer } from '../CometChatMediaViewer';
 import { CometChatCaptionText } from '../CometChatCaptionText';
 import { Icon } from '../../icons/Icon';
 import { isImageMime } from '../CometChatMediaViewer/mediaViewerUtils';
+import { localizeDigits } from '../../helper/LocalizedDateHelper';
+import { pinLtr } from '../../helper/textDirection';
+// The hook module itself: the folder index also loads the I18n provider.
+import { useCometChatTranslation } from '../../resources/CometChatLocalizeNew/useCometChatTranslationHook';
 import { AdditionalParams } from "../../base/Types";
 
 // ---------------------------------------------------------------------------
@@ -23,10 +27,10 @@ import { AdditionalParams } from "../../base/Types";
 // ---------------------------------------------------------------------------
 
 interface BorderRadii {
-  topLeft?: number;
-  topRight?: number;
-  bottomLeft?: number;
-  bottomRight?: number;
+  topStart?: number;
+  topEnd?: number;
+  bottomStart?: number;
+  bottomEnd?: number;
 }
 
 // ---- Cell ----------------------------------------------------------------
@@ -55,6 +59,7 @@ const ImageCell = ({
   overflowTextStyle,
 }: ImageCellProps) => {
   const theme = useTheme();
+  const { language } = useCometChatTranslation();
   // Offline ON: the SDK's cached copy when it has one, else the URL (exactly today's with offline off).
   const imageUri = useOfflineMediaUri(attachment);
   // An IMAGE bubble previews images only. A non-image attachment (video/audio/file) OR an image that
@@ -80,10 +85,10 @@ const ImageCell = ({
   // image so a valid image never flashes the "no preview" placeholder for a frame before it loads.
   const showPlaceholder = (mime.includes('/') && !isImageMime(mime)) || failed;
   const borderStyle = {
-    borderTopLeftRadius: radii.topLeft ?? 0,
-    borderTopRightRadius: radii.topRight ?? 0,
-    borderBottomLeftRadius: radii.bottomLeft ?? 0,
-    borderBottomRightRadius: radii.bottomRight ?? 0,
+    borderTopStartRadius: radii.topStart ?? 0,
+    borderTopEndRadius: radii.topEnd ?? 0,
+    borderBottomStartRadius: radii.bottomStart ?? 0,
+    borderBottomEndRadius: radii.bottomEnd ?? 0,
   };
 
   return (
@@ -125,7 +130,8 @@ const ImageCell = ({
           style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.mediaOverlay, justifyContent: 'center', alignItems: 'center' }, overflowOverlayStyle]}
         >
           {/* heading1.bold = { fontSize: 24, fontWeight: '700' }; letterSpacing -0.5 is a micro-adjust. */}
-          <Text style={[{ ...theme.typography.heading1.bold, color: theme.color.staticWhite, letterSpacing: -0.5 }, overflowTextStyle]}>{`+${overflowCount}`}</Text>
+          {/* Android ENG-57501: the language's digits, pinned LTR so RTL never draws "3+". */}
+          <Text style={[{ ...theme.typography.heading1.bold, color: theme.color.staticWhite, letterSpacing: -0.5 }, overflowTextStyle]}>{pinLtr(localizeDigits(`+${overflowCount}`, language))}</Text>
         </View>
       )}
     </TouchableOpacity>
@@ -173,25 +179,25 @@ const ImageGrid = ({
     if (count === 1) {
       return (
         <View style={{ flexDirection: 'row' }}>
-          {cell(0, { topLeft: CORNER, topRight: CORNER, bottomLeft: CORNER, bottomRight: CORNER }, 4 / 3)}
+          {cell(0, { topStart: CORNER, topEnd: CORNER, bottomStart: CORNER, bottomEnd: CORNER }, 4 / 3)}
         </View>
       );
     }
     if (count === 2) {
       return (
         <View style={{ flexDirection: 'row', gap: GAP }}>
-          {cell(0, { topLeft: CORNER, bottomLeft: CORNER })}
-          {cell(1, { topRight: CORNER, bottomRight: CORNER })}
+          {cell(0, { topStart: CORNER, bottomStart: CORNER })}
+          {cell(1, { topEnd: CORNER, bottomEnd: CORNER })}
         </View>
       );
     }
     if (count === 3) {
       return (
         <View style={{ gap: GAP }}>
-          <View style={{ flexDirection: 'row' }}>{cell(0, { topLeft: CORNER, topRight: CORNER }, 4 / 3)}</View>
+          <View style={{ flexDirection: 'row' }}>{cell(0, { topStart: CORNER, topEnd: CORNER }, 4 / 3)}</View>
           <View style={{ flexDirection: 'row', gap: GAP }}>
-            {cell(1, { bottomLeft: CORNER })}
-            {cell(2, { bottomRight: CORNER })}
+            {cell(1, { bottomStart: CORNER })}
+            {cell(2, { bottomEnd: CORNER })}
           </View>
         </View>
       );
@@ -200,12 +206,12 @@ const ImageGrid = ({
       return (
         <View style={{ gap: GAP }}>
           <View style={{ flexDirection: 'row', gap: GAP }}>
-            {cell(0, { topLeft: CORNER })}
-            {cell(1, { topRight: CORNER })}
+            {cell(0, { topStart: CORNER })}
+            {cell(1, { topEnd: CORNER })}
           </View>
           <View style={{ flexDirection: 'row', gap: GAP }}>
-            {cell(2, { bottomLeft: CORNER })}
-            {cell(3, { bottomRight: CORNER })}
+            {cell(2, { bottomStart: CORNER })}
+            {cell(3, { bottomEnd: CORNER })}
           </View>
         </View>
       );
@@ -215,12 +221,12 @@ const ImageGrid = ({
     return (
       <View style={{ gap: GAP }}>
         <View style={{ flexDirection: 'row', gap: GAP }}>
-          {cell(0, { topLeft: CORNER })}
-          {cell(1, { topRight: CORNER })}
+          {cell(0, { topStart: CORNER })}
+          {cell(1, { topEnd: CORNER })}
         </View>
         <View style={{ flexDirection: 'row', gap: GAP }}>
-          {cell(2, { bottomLeft: CORNER })}
-          {cell(3, { bottomRight: CORNER }, undefined, overflowCount)}
+          {cell(2, { bottomStart: CORNER })}
+          {cell(3, { bottomEnd: CORNER }, undefined, overflowCount)}
         </View>
       </View>
     );

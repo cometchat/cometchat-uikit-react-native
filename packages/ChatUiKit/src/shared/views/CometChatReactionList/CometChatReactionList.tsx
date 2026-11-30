@@ -18,6 +18,7 @@ import { Icon } from "../../icons/Icon";
 import { CometChatUIEventHandler, MessageEvents } from "../../events";
 import { messageStatus } from "../../utils/CometChatMessageHelper";
 import { useCometChatTranslation } from "../../resources/CometChatLocalizeNew";
+import { localizeDigits } from "../../helper/LocalizedDateHelper";
 import { readListPage } from "../../offline/twoPhase";
 import { useOfflineReconnect } from "../../offline/useOfflineReconnect";
 import { ConnectStateView } from "../../offline/OfflineViews";
@@ -81,7 +82,7 @@ export const CometChatReactionList = (props: CometChatReactionListInterface) => 
     onListEmpty,
   } = props;
   const theme = useTheme();
-  const {t} =useCometChatTranslation()
+  const { t, language } = useCometChatTranslation();
   const reactionListStyleFromTheme = theme.reactionListStyles.reactionListItemStyle;
   const tabStyleFromTheme = theme.reactionListStyles.tabStyle;
 
@@ -501,7 +502,7 @@ export const CometChatReactionList = (props: CometChatReactionListInterface) => 
                           : tabStyleFromTheme.itemTextStyle
                       }
                     >
-                      {reactionObject?.getCount()}
+                      {localizeDigits(String(reactionObject?.getCount() ?? ""), language)}
                     </Text>
                   </TouchableOpacity>
                 );

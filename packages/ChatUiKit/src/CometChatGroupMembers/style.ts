@@ -375,7 +375,7 @@ export const getGroupMemberStyleLight = (
       },
       confirmStyle: {
         containerStyle: {
-          marginLeft: 2,
+          marginStart: 2,
           flex: 1,
           paddingVertical: 10,
           borderWidth: 1,
@@ -392,12 +392,14 @@ export const getGroupMemberStyleLight = (
       actionListStyle: {
         flexDirection: "row",
         alignItems: "center",
-        justifyContent: "space-between",
+        // Radio then role name from the start edge (design, Android ENG-57439).
+        justifyContent: "flex-start",
+        gap: spacing.spacing.s2,
         paddingVertical: 10,
       },
       cancelStyle: {
         containerStyle: {
-          marginRight: 2,
+          marginEnd: 2,
           flex: 1,
           paddingVertical: 10,
           borderWidth: 1,
@@ -429,7 +431,7 @@ export const getGroupMemberStyleLight = (
     onlineStatusColor: color.success,
     titleViewStyle: {
       paddingVertical: spacing.spacing.s3,
-      paddingLeft: spacing.spacing.s3,
+      paddingStart: spacing.spacing.s3,
       margin: spacing.spacing.s0,
     },
     titleStyle: {

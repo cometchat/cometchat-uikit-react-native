@@ -127,7 +127,7 @@ const AddMember: React.FC = () => {
         if (addedUIDs.length > 0) {
           navigation.goBack();
         } else {
-          setErrorToastMessage('Error, Unable to add members');
+          setErrorToastMessage(t('APP_ADD_MEMBERS_FAILED'));
           setErrorToastVisible(true);
           errorTimeoutRef.current = setTimeout(() => {
             setErrorToastVisible(false);
@@ -167,14 +167,14 @@ const AddMember: React.FC = () => {
         }
       } catch (error) {
         console.error('Something went wrong', error);
-        setErrorToastMessage('Error, Unable to add members');
+        setErrorToastMessage(t('APP_ADD_MEMBERS_FAILED'));
         setErrorToastVisible(true);
         errorTimeoutRef.current = setTimeout(() => {
           setErrorToastVisible(false);
         }, 2000);
       }
     },
-    [group, navigation],
+    [group, navigation, t],
   );
 
   const handleUserSelection = useCallback((users: CometChat.User[]) => {

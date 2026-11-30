@@ -85,6 +85,8 @@ type PasteMediaEventData = Readonly<{
 
 export interface NativeProps extends ViewProps {
   placeholder?: string;
+  /** ENG-41384: kit direction, for iOS (Android gets it from the layout). */
+  isRTL?: boolean;
   editable?: boolean;
   maxHeight?: Double;
   numberOfLines?: Int32;

@@ -12,6 +12,7 @@ import { applyRawFormatters } from "../../formatters/applyRawFormatters";
 import { applyMentionsFormatting } from "../MessageUtils";
 import { attachmentCountLabel } from "../conversationUtils";
 import { isViewElement } from "../elementType";
+import { TEXT_START } from "../../helper/layoutDirection";
 
 const t = getCometChatTranslation();
 
@@ -212,17 +213,17 @@ const CometChatMessagePreview = (props: CometChatMessagePreviewProps) => {
         // Handle custom message types with proper formatting
         
         if (messageType === "extension_sticker") {
-          return "Sticker";
+          return t("STICKER");
         } else if (messageType === "extension_collaborative_whiteboard" || messageType === "extension_whiteboard") {
-          return "Collaborative Whiteboard";
+          return t("COLLABORATIVE_WHITEBOARD");
         } else if (messageType === "extension_document") {
-          return "Document";
+          return t("DOCUMENT");
         } else if (messageType === "extension_poll") {
-          return "Poll";
+          return t("CUSTOM_MESSAGE_POLL");
         } else if (messageType === "meeting") {
-          return "Meeting";
+          return t("meeting");
         } else if (messageType === "extension_location") {
-          return "Location";
+          return t("LOCATION");
         } else {
           // Convert snake_case or camelCase to Title Case, but remove "extension_" prefix
           if (messageType) {
@@ -349,7 +350,7 @@ const CometChatMessagePreview = (props: CometChatMessagePreviewProps) => {
     <View style={containerStyle}>
       {/* <View style={Styles(finalTheme).leftBar} /> */}
       <View style={Styles(finalTheme).previewHeadingStyle}>
-        <Text style={[Styles(finalTheme).previewTitleStyle, titleStyle]}>{title}</Text>
+        <Text style={[TEXT_START, Styles(finalTheme).previewTitleStyle, titleStyle]}>{title}</Text>
         {shouldShowClose && (
           <TouchableOpacity
             style={Styles(finalTheme).previewCloseStyle}
@@ -362,7 +363,7 @@ const CometChatMessagePreview = (props: CometChatMessagePreviewProps) => {
       {overlineText ? (
         <View style={[previewBlockStyles.overlineRow, { gap: finalTheme?.spacing?.padding?.p1 }]}>
           {autoIcon}
-          <Text numberOfLines={1} ellipsizeMode='tail' style={[Styles(finalTheme).previewSubTitleStyle, previewBlockStyles.flexOne]}>
+          <Text numberOfLines={1} ellipsizeMode='tail' style={[TEXT_START, Styles(finalTheme).previewSubTitleStyle, previewBlockStyles.flexOne]}>
             {overlineText}
           </Text>
         </View>
@@ -380,12 +381,12 @@ const CometChatMessagePreview = (props: CometChatMessagePreviewProps) => {
         ) : isBlockquotePreview ? (
           <View style={previewBlockStyles.blockquoteRow}>
             <View style={[previewBlockStyles.blockquoteBar, { backgroundColor: finalTheme.color.primaryColor as string }]} />
-            <Text numberOfLines={1} ellipsizeMode='tail' style={[Styles(finalTheme).previewSubTitleStyle, previewBlockStyles.blockquoteText]}>
+            <Text numberOfLines={1} ellipsizeMode='tail' style={[TEXT_START, Styles(finalTheme).previewSubTitleStyle, previewBlockStyles.blockquoteText]}>
               {messageText}
             </Text>
           </View>
         ) : isListPreview ? (
-          <Text numberOfLines={1} ellipsizeMode='tail' style={[Styles(finalTheme).previewSubTitleStyle, previewBlockStyles.flexOne]}>
+          <Text numberOfLines={1} ellipsizeMode='tail' style={[TEXT_START, Styles(finalTheme).previewSubTitleStyle, previewBlockStyles.flexOne]}>
             {listPrefix}{messageText}{'...'}
           </Text>
         ) : isViewRoot ? (
@@ -393,7 +394,7 @@ const CometChatMessagePreview = (props: CometChatMessagePreviewProps) => {
             {messageText}
           </View>
         ) : (
-          <Text numberOfLines={1} ellipsizeMode='tail' style={[Styles(finalTheme).previewSubTitleStyle, previewBlockStyles.flexOne]}>
+          <Text numberOfLines={1} ellipsizeMode='tail' style={[TEXT_START, Styles(finalTheme).previewSubTitleStyle, previewBlockStyles.flexOne]}>
             {messageText}
           </Text>
         )}
@@ -436,7 +437,7 @@ const previewBlockStyles = StyleSheet.create({
     width: 4,
     borderRadius: 2,
     marginVertical: 4,
-    marginLeft: 4,
+    marginStart: 4,
   },
   blockquoteText: {
     flex: 1,

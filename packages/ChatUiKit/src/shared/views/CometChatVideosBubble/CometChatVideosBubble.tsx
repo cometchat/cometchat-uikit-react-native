@@ -26,10 +26,10 @@ import { AdditionalParams } from "../../base/Types";
 // ---------------------------------------------------------------------------
 
 interface BorderRadii {
-  topLeft?: number;
-  topRight?: number;
-  bottomLeft?: number;
-  bottomRight?: number;
+  topStart?: number;
+  topEnd?: number;
+  bottomStart?: number;
+  bottomEnd?: number;
 }
 
 function formatDurationSecs(secs: number): string {
@@ -140,10 +140,10 @@ const VideoCell = ({
   const unsupported = mime.includes('/') && !isVideoMime(mime);
 
   const borderStyle = {
-    borderTopLeftRadius: radii.topLeft ?? 0,
-    borderTopRightRadius: radii.topRight ?? 0,
-    borderBottomLeftRadius: radii.bottomLeft ?? 0,
-    borderBottomRightRadius: radii.bottomRight ?? 0,
+    borderTopStartRadius: radii.topStart ?? 0,
+    borderTopEndRadius: radii.topEnd ?? 0,
+    borderBottomStartRadius: radii.bottomStart ?? 0,
+    borderBottomEndRadius: radii.bottomEnd ?? 0,
   };
   const outOfReach = useMediaOutOfReach(attachment);
   const handlePress = () => {
@@ -328,25 +328,25 @@ const VideoGrid = ({
     if (count === 1) {
       return (
         <View style={{ flexDirection: 'row' }}>
-          {cell(0, { topLeft: CORNER, topRight: CORNER, bottomLeft: CORNER, bottomRight: CORNER }, 4 / 3)}
+          {cell(0, { topStart: CORNER, topEnd: CORNER, bottomStart: CORNER, bottomEnd: CORNER }, 4 / 3)}
         </View>
       );
     }
     if (count === 2) {
       return (
         <View style={{ flexDirection: 'row', gap: GAP }}>
-          {cell(0, { topLeft: CORNER, bottomLeft: CORNER })}
-          {cell(1, { topRight: CORNER, bottomRight: CORNER })}
+          {cell(0, { topStart: CORNER, bottomStart: CORNER })}
+          {cell(1, { topEnd: CORNER, bottomEnd: CORNER })}
         </View>
       );
     }
     if (count === 3) {
       return (
         <View style={{ gap: GAP }}>
-          <View style={{ flexDirection: 'row' }}>{cell(0, { topLeft: CORNER, topRight: CORNER }, 4 / 3)}</View>
+          <View style={{ flexDirection: 'row' }}>{cell(0, { topStart: CORNER, topEnd: CORNER }, 4 / 3)}</View>
           <View style={{ flexDirection: 'row', gap: GAP }}>
-            {cell(1, { bottomLeft: CORNER })}
-            {cell(2, { bottomRight: CORNER })}
+            {cell(1, { bottomStart: CORNER })}
+            {cell(2, { bottomEnd: CORNER })}
           </View>
         </View>
       );
@@ -355,12 +355,12 @@ const VideoGrid = ({
       return (
         <View style={{ gap: GAP }}>
           <View style={{ flexDirection: 'row', gap: GAP }}>
-            {cell(0, { topLeft: CORNER })}
-            {cell(1, { topRight: CORNER })}
+            {cell(0, { topStart: CORNER })}
+            {cell(1, { topEnd: CORNER })}
           </View>
           <View style={{ flexDirection: 'row', gap: GAP }}>
-            {cell(2, { bottomLeft: CORNER })}
-            {cell(3, { bottomRight: CORNER })}
+            {cell(2, { bottomStart: CORNER })}
+            {cell(3, { bottomEnd: CORNER })}
           </View>
         </View>
       );
@@ -370,12 +370,12 @@ const VideoGrid = ({
     return (
       <View style={{ gap: GAP }}>
         <View style={{ flexDirection: 'row', gap: GAP }}>
-          {cell(0, { topLeft: CORNER })}
-          {cell(1, { topRight: CORNER })}
+          {cell(0, { topStart: CORNER })}
+          {cell(1, { topEnd: CORNER })}
         </View>
         <View style={{ flexDirection: 'row', gap: GAP }}>
-          {cell(2, { bottomLeft: CORNER })}
-          {cell(3, { bottomRight: CORNER }, undefined, overflowCount)}
+          {cell(2, { bottomStart: CORNER })}
+          {cell(3, { bottomEnd: CORNER }, undefined, overflowCount)}
         </View>
       </View>
     );

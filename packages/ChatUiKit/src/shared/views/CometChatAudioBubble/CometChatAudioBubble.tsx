@@ -16,6 +16,9 @@ import { Icon } from "../../icons/Icon";
 import { AnimatedAudioWaves } from "./AnimatedAudioWaves";
 import { audioPlaybackCoordinator } from "../../utils/audioPlaybackCoordinator";
 import { TouchStart, isTapDuration, movedBeyondSlop, touchStartOf } from "../../utils/tapGesture";
+import { PLAYER_DIRECTION, PLAYER_TIME_ALIGN } from "../../helper/layoutDirection";
+import { localizeDigits } from "../../helper/LocalizedDateHelper";
+import { useCometChatTranslation } from "../../resources/CometChatLocalizeNew/useCometChatTranslationHook";
 
 const { SoundPlayer } = NativeModules;
 const eventEmitter = new NativeEventEmitter(SoundPlayer);
@@ -58,6 +61,8 @@ export const CometChatAudioBubble = ({
   waveContainerStyle = {},
   playProgressTextStyle = {},
 }: CometChatAudioBubbleInterface) => {
+  // The context language: the provider sets the global one in an effect, a render later.
+  const { language } = useCometChatTranslation();
   const [status, setStatus] = useState<"playing" | "paused" | "loading" | "">("");
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
@@ -194,21 +199,22 @@ export const CometChatAudioBubble = ({
 
   const displayDuration = useCallback(
     () => (
-      <Text allowFontScaling={false} style={playProgressTextStyle}>
-        {`${String(Math.floor((currentTime || 0) / 60)).padStart(2, "0")}:${String(
-          Math.floor((currentTime || 0) % 60)
-        ).padStart(2, "0")}`}
-        /
-        {`${String(Math.floor((duration || 0) / 60)).padStart(2, "0")}:${String(
-          Math.floor((duration || 0) % 60)
-        ).padStart(2, "0")}`}
+      <Text allowFontScaling={false} style={[PLAYER_TIME_ALIGN, playProgressTextStyle]}>
+        {localizeDigits(
+          `${String(Math.floor((currentTime || 0) / 60)).padStart(2, "0")}:${String(
+            Math.floor((currentTime || 0) % 60)
+          ).padStart(2, "0")}/${String(Math.floor((duration || 0) / 60)).padStart(2, "0")}:${String(
+            Math.floor((duration || 0) % 60)
+          ).padStart(2, "0")}`,
+          language
+        )}
       </Text>
     ),
-    [currentTime, duration]
+    [currentTime, duration, language]
   );
 
   return (
-    <View style={playViewContainerStyle}>
+    <View style={[playViewContainerStyle, PLAYER_DIRECTION]}>
       <View
         style={playIconContainerStyle}
         onTouchStart={handleTouchStart}

@@ -12,6 +12,7 @@ import {
   getLinkConfirmPopupStyleLight,
   getLinkConfirmPopupStyleDark,
 } from "./style";
+import { directionStyle, useComponentLayoutDirection, useInputTextAlign } from "../../helper/layoutDirection";
 
 export interface CometChatLinkConfirmPopupInterface {
   /** Whether the popup is visible */
@@ -46,6 +47,9 @@ export const CometChatLinkConfirmPopup = (props: CometChatLinkConfirmPopupInterf
   } = props;
 
   const theme = useTheme();
+  const inputAlign = useInputTextAlign(); // ENG-41384
+  // Modal content is a new native root: give it the opener's direction (ENG-41333, §4.7).
+  const direction = useComponentLayoutDirection();
   const { t } = useCometChatTranslation();
   const styles = useMemo(
     () =>
@@ -87,7 +91,7 @@ export const CometChatLinkConfirmPopup = (props: CometChatLinkConfirmPopupInterf
       onRequestClose={handleDismiss}
     >
       <TouchableOpacity
-        style={styles.overlayStyle}
+        style={[styles.overlayStyle, directionStyle(direction)]}
         activeOpacity={1}
         onPress={handleDismiss}
       >
@@ -107,7 +111,7 @@ export const CometChatLinkConfirmPopup = (props: CometChatLinkConfirmPopupInterf
                 placeholderTextColor={theme.color.textTertiary as string}
                 value={editText}
                 onChangeText={setEditText}
-                style={styles.inputStyle}
+                style={[inputAlign, styles.inputStyle]}
                 autoFocus
               />
               <TextInput
@@ -117,7 +121,7 @@ export const CometChatLinkConfirmPopup = (props: CometChatLinkConfirmPopupInterf
                 placeholderTextColor={theme.color.textTertiary as string}
                 value={editUrl}
                 onChangeText={setEditUrl}
-                style={styles.inputStyle}
+                style={[inputAlign, styles.inputStyle]}
                 keyboardType="url"
                 autoCapitalize="none"
               />

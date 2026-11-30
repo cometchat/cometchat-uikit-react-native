@@ -11,6 +11,7 @@ import {
 import { useTheme } from '../../../theme';
 import { useCompTheme } from '../../../theme/hook';
 import { CometChatTheme } from '../../../theme/type';
+import { useCometChatTranslation } from '../../resources/CometChatLocalizeNew';
 import { SelectedAttachment } from '../../modals/SelectedAttachment';
 import { deepMerge } from '../../helper/helperFunctions';
 
@@ -36,6 +37,7 @@ export const CometChatAttachmentPreviewItem = ({
   style,
 }: CometChatAttachmentPreviewItemProps) => {
   const theme = useTheme();
+  const { t } = useCometChatTranslation();
   const compTheme = useCompTheme();
   const s = deepMerge(
     theme.attachmentPreviewItemStyles ?? {},
@@ -197,7 +199,7 @@ export const CometChatAttachmentPreviewItem = ({
             alignItems: 'center',
           }}
           accessibilityRole="button"
-          accessibilityLabel="Retry upload"
+          accessibilityLabel={t("ATTACHMENT_RETRY")}
         >
           <Text style={{ fontSize: theme.typography.heading2.regular.fontSize, color: theme.color.error }}>
             {'⚠'}
@@ -238,7 +240,7 @@ export const CometChatAttachmentPreviewItem = ({
         style={[{
           position: 'absolute',
           top: theme.spacing.spacing.s1,
-          right: theme.spacing.spacing.s1,
+          end: theme.spacing.spacing.s1,
           width: theme.spacing.spacing.s4,
           height: theme.spacing.spacing.s4,
           borderRadius: theme.spacing.radius.r2,
@@ -247,7 +249,7 @@ export const CometChatAttachmentPreviewItem = ({
           alignItems: 'center',
         }, s.removeButtonStyle]}
         accessibilityRole="button"
-        accessibilityLabel="Remove attachment"
+        accessibilityLabel={t("ATTACHMENT_REMOVE")}
       >
         <Text
           style={{

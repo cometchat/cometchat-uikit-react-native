@@ -145,7 +145,7 @@ const styles = (theme: ReturnType<typeof useTheme>) =>
       height: 34,
       borderRadius: 17,
       backgroundColor: theme.color.background4,
-      marginRight: 8,
+      marginEnd: 8,
     },
     chip: {
       paddingHorizontal: 16,

@@ -1,8 +1,7 @@
-import { Icon, useTheme } from "@cometchat/chat-uikit-react-native";
+import { Icon, useCometChatLayoutDirection, useTheme } from "@cometchat/chat-uikit-react-native";
 import { JSX, useMemo } from "react";
 import {
   ColorValue,
-  Dimensions,
   ImageSourcePropType,
   Modal,
   StyleSheet,
@@ -10,9 +9,8 @@ import {
   TouchableOpacity,
   TouchableWithoutFeedback,
   View,
+  useWindowDimensions,
 } from "react-native";
-
-const { width: screenWidth, height: screenHeight } = Dimensions.get("window");
 
 type CometChatTooltipMenuProps = {
   visible?: boolean;
@@ -36,20 +34,31 @@ type CometChatTooltipMenuProps = {
 export const TooltipMenu = (props: CometChatTooltipMenuProps) => {
   const { visible = false, onDismiss = () => null, onClose = () => null, event, menuItems } = props;
   const theme = useTheme();
+  // A Modal is a new layout root: it doesn't inherit the kit's direction, so take it from the kit
+  // (the "your own overlays" rule in the RTL guide) and lay the menu out from the start edge.
+  const direction = useCometChatLayoutDirection();
+  // The live window size: it changes on rotation and split screen.
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   const position = useMemo(() => {
-    let x = event.nativeEvent.pageX;
-    let y = event.nativeEvent.pageY;
+    const x = event.nativeEvent.pageX;
+    const y = event.nativeEvent.pageY;
     const position: {
-      left?: number;
-      right?: number;
+      start?: number;
+      end?: number;
+      maxWidth?: number;
       top?: number;
       bottom?: number;
     } = {};
-    if (x <= screenWidth / 3) {
-      position.left = x + 10;
+    // Clamped, so a touch measured against a stale size still lands on screen.
+    const fromStart = Math.min(Math.max(direction === "rtl" ? screenWidth - x : x, 0), screenWidth);
+    // maxWidth keeps long or translated labels inside the window (they wrap instead).
+    if (fromStart <= screenWidth / 3) {
+      position.start = fromStart + 10;
+      position.maxWidth = screenWidth - position.start - 12;
     } else {
-      position.right = 12;
+      position.end = 12;
+      position.maxWidth = screenWidth - 24;
     }
 
     if (y <= screenHeight / 2) {
@@ -58,7 +67,7 @@ export const TooltipMenu = (props: CometChatTooltipMenuProps) => {
       position.bottom = Math.max(screenHeight - y + 10, 40);
     }
     return position;
-  }, [event]);
+  }, [event, direction, screenWidth, screenHeight]);
 
   return (
     <Modal
@@ -70,7 +79,7 @@ export const TooltipMenu = (props: CometChatTooltipMenuProps) => {
       animationType='fade'
     >
       <TouchableWithoutFeedback onPress={onClose}>
-        <View style={tooltipStyles.overlay}>
+        <View style={[tooltipStyles.overlay, { direction }]}>
           <View
             style={[
               tooltipStyles.menu,
@@ -100,7 +109,8 @@ export const TooltipMenu = (props: CometChatTooltipMenuProps) => {
                       paddingHorizontal: 16,
                       gap: 8,
                       backgroundColor: theme.color.background1,
-                      minWidth: 160,
+                      // Never wider than the menu's own cap (narrow split-screen windows).
+                      minWidth: Math.min(160, position.maxWidth ?? 160),
                     },
                     i === 0
                       ? {
@@ -124,6 +134,7 @@ export const TooltipMenu = (props: CometChatTooltipMenuProps) => {
                   <Text
                     style={[
                       {
+                        flexShrink: 1,
                         color: item.textColor ?? theme.color.textPrimary,
                         ...theme.typography.heading4.regular,
                       },

@@ -414,8 +414,12 @@ export type {
 } from "./shared";
 
 export {CometChatI18nProvider,useCometChatTranslation} from "./shared/resources/CometChatLocalizeNew"
-export {localizedDateHelperInstance,LocalizedDateHelper} from "./shared/helper/LocalizedDateHelper"
+export {localizedDateHelperInstance,LocalizedDateHelper,localizeDigits} from "./shared/helper/LocalizedDateHelper"
+// "{count} …" in the kit language's plural form (MEMBER_COUNT, REPLY_COUNT, …), for apps that use the kit bundles.
+export { pluralCountLabel } from "./shared/helper/pluralRules";
 export { useLocalizedDate } from "./shared/helper/useLocalizedDateHook";
+export { useCometChatLayoutDirection } from "./shared/helper/layoutDirection";
+export type { CometChatLayoutDirection } from "./shared/helper/layoutDirection";
 
 export { CometChatMessageHeader } from "./CometChatMessageHeader";
 export {getLastSeenTime}

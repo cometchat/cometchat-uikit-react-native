@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { Animated, Dimensions, Easing, ScrollView, StyleSheet, View } from "react-native";
 import Svg, { Defs, G, LinearGradient, Path, Stop } from "react-native-svg";
 import { useTheme } from "../theme";
+import { useRtlMirror } from "../shared/helper/layoutDirection";
 
 const { width: screenWidth } = Dimensions.get("window");
 
@@ -56,6 +57,8 @@ const SkeletonItemTop = () => {
 
 export const Skeleton = () => {
   const theme = useTheme();
+  // ENG-41390: SVG shapes and the shimmer use fixed x positions; flip the whole skeleton in RTL.
+  const rtlMirror = useRtlMirror();
   const animatedValue = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -80,7 +83,7 @@ export const Skeleton = () => {
   });
 
   return (
-    <ScrollView>
+    <ScrollView style={rtlMirror}>
       {new Array(20).fill(0).map((_, i) => {
         return <SkeletonItemBottom key={i} />;
       })}

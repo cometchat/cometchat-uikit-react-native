@@ -13,6 +13,8 @@ import { OfflineHub, OfflineNotice } from "./OfflineHub";
 import { noticeCopyText, OFFLINE_STRING_KEYS, offlineNoticeText, Translate } from "./notices";
 import { CONTRACT_IDS } from "./stateContract";
 import { useTheme } from "../../theme";
+// The hook module itself (as shared/index.ts exports it): the folder index also loads the provider.
+import { useCometChatTranslation } from "../resources/CometChatLocalizeNew/useCometChatTranslationHook";
 import { Icon } from "../icons/Icon";
 
 const NOTICE_MS = 5000;
@@ -79,7 +81,9 @@ export interface OfflineNoticeViewProps {
 }
 
 export const OfflineNoticeView = ({ notice, t, onDismiss, backgroundColor, textColor, actionColor, containerStyle, textStyle, actionTextStyle }: OfflineNoticeViewProps) => {
-  const text = offlineNoticeText(notice, t);
+  // Count in the language `t` translates into: the provider sets the global language a render later.
+  const { language } = useCometChatTranslation();
+  const text = offlineNoticeText(notice, t, language);
   const copyText = noticeCopyText(notice);
   // The kit's inverse surface and its text (as in CometChatSearch's active filter), and the
   // highlight text for the action, so the notice follows the light / dark theme.

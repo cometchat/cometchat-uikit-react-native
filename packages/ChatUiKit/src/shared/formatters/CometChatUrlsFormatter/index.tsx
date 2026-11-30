@@ -4,6 +4,7 @@ import { ColorValue, Linking, Text, TextStyle } from "react-native";
 import { emailPattern, phoneNumPattern, urlPattern } from "../../constants/UIKitConstants";
 import { CometChatTextFormatter } from "../CometChatTextFormatter";
 import { isCode } from "../codeElements";
+import { pinLtr } from "../../helper/textDirection";
 
 export class CometChatUrlsFormatter extends CometChatTextFormatter {
   protected style: {
@@ -77,7 +78,8 @@ export class CometChatUrlsFormatter extends CometChatTextFormatter {
       return null;
     }
     try {
-      let formattedText = this.getFormatTextForLinks({ str: inputText, style: this.style });
+      // Decided here, a method running on the composer's copy: no invisible marks in the input box.
+      let formattedText = this.getFormatTextForLinks({ str: inputText, style: this.style, pin: !this.composerInput });
       return formattedText;
     } catch {
       // Gracefully handle regex stack overflow on Android Hermes for very long messages.
@@ -86,7 +88,7 @@ export class CometChatUrlsFormatter extends CometChatTextFormatter {
     }
   }
 
-  getFormatTextForLinks = ({ str, style }: any): any => {
+  getFormatTextForLinks = ({ str, style, pin = true }: any): any => {
     if (typeof str === "string") {
       let res = str.matchAll(
         (phoneNumPattern + "|" + emailPattern + "|" + urlPattern) as unknown as RegExp
@@ -103,13 +105,14 @@ export class CometChatUrlsFormatter extends CometChatTextFormatter {
           <Text>
             <Text>{pre}</Text>
             {this.Link({
-              text: resPart[0].trim(),
+              text: pin ? pinLtr(resPart[0].trim()) : resPart[0].trim(),
               url: urlLink.trim() + resPart[0].trim(),
               style: { ...this.style },
             })}
             {this.getFormatTextForLinks({
               str: post,
               style: style,
+              pin,
             })}
           </Text>
         );
@@ -130,7 +133,7 @@ export class CometChatUrlsFormatter extends CometChatTextFormatter {
         // and call addMentionsSpan recursively for each child.
         return React.cloneElement(str as React.ReactElement<any>, {
           children: React.Children.map((str as React.ReactElement<any>).props.children, (child) => {
-            return this.getFormatTextForLinks({ str: child, style: style });
+            return this.getFormatTextForLinks({ str: child, style: style, pin });
           }),
         });
       } else {

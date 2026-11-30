@@ -34,7 +34,7 @@ export const Styles = StyleSheet.create({
     position: "absolute",
     top: "50%",
     left: "50%",
-    marginLeft: -10,
+    marginStart: -10,
     marginTop: -10,
     zIndex: 2,
     borderRadius: 10,

@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
   circleShimmerContainer: {
     position: "absolute",
     top: 5,
-    left: 15, // Start shimmer from the left
+    start: 15, // start edge, mirrors under RTL
     height: 40, // Match the SVG height
     width: 40, // Ensure shimmer is wide enough to cover the circle
     overflow: "hidden", // Hide anything that goes outside this container

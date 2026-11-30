@@ -20,6 +20,8 @@ import { Skeleton } from "./Skeleton";
 import { Style } from "./style";
 import { JSX } from "react";
 import { useCometChatTranslation } from "../shared/resources/CometChatLocalizeNew";
+import { pluralCountLabel } from "../shared/helper/pluralRules";
+import { LayoutDirectionContext, directionStyle, useComponentLayoutDirection, TEXT_START } from "../shared/helper/layoutDirection";
 import { OfflineHub } from "../shared/offline/OfflineHub";
 import { dispatchSweptGroupAction } from "../shared/offline/groupActions";
 
@@ -31,6 +33,8 @@ const uiEventListener = "uiEvents_" + Date.now() + "_" + (++__listenerIdCounter)
  * Props for the CometChatGroups component.
  */
 export interface CometChatGroupsInterface {
+  /** Lays this component out `"ltr"` or `"rtl"`, overriding the kit's global `layoutDirection`. Not set = inherit. */
+  layoutDirection?: "ltr" | "rtl";
   /**
    * Custom title view for a group item.
    * @param group - The group object.
@@ -181,7 +185,7 @@ export interface CometChatGroupsInterface {
  * error/empty/loading views, and a long-press tooltip menu (if you provide menu items).
  */
 export const CometChatGroups = React.forwardRef((props: CometChatGroupsInterface, ref: any) => {
-  const { t } = useCometChatTranslation();
+  const { t, language } = useCometChatTranslation();
 
   const {
     AppBarOptions,
@@ -214,6 +218,8 @@ export const CometChatGroups = React.forwardRef((props: CometChatGroupsInterface
     hideHeader,
     ...newProps
   } = props;
+  // ENG-41333: own setting → enclosing component → global; drives the root and the context.
+  const direction = useComponentLayoutDirection(props.layoutDirection);
 
   // Theme references.
   const theme = useTheme();
@@ -525,15 +531,14 @@ export const CometChatGroups = React.forwardRef((props: CometChatGroupsInterface
   const DefaultSubtitleView = useCallback((group: CometChat.Group) => (
     <Text
       style={[
+        TEXT_START,
         style.itemStyle?.subtitleStyle,
         theme.groupStyles.itemStyle?.subtitleStyle,
       ]}
     >
-      {group.getMembersCount() +
-        " " +
-        t(group.getMembersCount() === 1 ? "MEMBER" : "MEMBERS")}
+      {pluralCountLabel(t, "MEMBER_COUNT", group.getMembersCount(), language)}
     </Text>
-  ), [style, theme, t]);
+  ), [style, theme, t, language]);
 
   // Stable onListFetched callback
   const handleListFetched = useCallback((fetchedList: CometChat.GroupMember[]) => {
@@ -552,7 +557,8 @@ export const CometChatGroups = React.forwardRef((props: CometChatGroupsInterface
   );
 
   return (
-    <View style={[Style.container, theme.groupStyles.containerStyle]}>
+    <LayoutDirectionContext.Provider value={direction}>
+    <View style={[Style.container, theme.groupStyles.containerStyle, directionStyle(direction)]}>
       <CometChatList
         hideHeader={hideHeader ?? hideHeader}
         onItemPress={onItemPress}
@@ -630,5 +636,6 @@ export const CometChatGroups = React.forwardRef((props: CometChatGroupsInterface
         </View>
       )}
     </View>
+    </LayoutDirectionContext.Provider>
   );
 });

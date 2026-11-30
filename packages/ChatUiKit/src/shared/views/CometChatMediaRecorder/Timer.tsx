@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useTheme } from "../../../theme";
+import { localizeDigits } from "../../helper/LocalizedDateHelper";
+import { useCometChatTranslation } from "../../resources/CometChatLocalizeNew/useCometChatTranslationHook";
 
 interface TimerProps {
   startTime: number;
@@ -10,6 +12,8 @@ interface TimerProps {
 
 export const Timer = ({ resetKey, paused }: TimerProps) => {
   const theme = useTheme();
+  // The context language: the provider sets the global one in an effect, a render later.
+  const { language } = useCometChatTranslation();
   const [time, setTime] = useState(0);
 
   // We'll store our interval here so we can clear it whenever "paused" changes
@@ -69,7 +73,7 @@ export const Timer = ({ resetKey, paused }: TimerProps) => {
           },
         ]}
       >
-        {formatTime(time)}
+        {localizeDigits(formatTime(time), language)}
       </Text>
     </View>
   );

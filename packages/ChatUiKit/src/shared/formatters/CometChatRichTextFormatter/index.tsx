@@ -4,6 +4,8 @@ import { Text, TextStyle, ViewStyle, Platform, Linking, View } from "react-nativ
 import { CometChatTextFormatter } from "../CometChatTextFormatter";
 import { COLOR_OPEN_TAG, HEX_COLOR_REGEX, findColorTag, stripColorTags } from "../richTextWireFormat";
 import { markCode } from "../codeElements";
+import { LRM, pinLtr } from "../../helper/textDirection";
+import { CODE_DIRECTION } from "../../helper/layoutDirection";
 import { isTextElement, isViewElement } from "../../utils/elementType";
 import { urlPattern, emailPattern, markdownLinkPattern } from "../../constants/textPatterns";
 
@@ -113,7 +115,7 @@ const BQ_BAR_STYLE = {
   backgroundColor: 'rgba(255,255,255,0.6)',
   borderRadius: 2,
   marginVertical: 4,
-  marginLeft: 4,
+  marginStart: 4,
 };
 const BQ_CONTENT_STYLE = {
   flexShrink: 1 as const,
@@ -284,6 +286,7 @@ export class CometChatRichTextFormatter extends CometChatTextFormatter {
                     backgroundColor: "transparent",
                     borderRadius: 4,
                     padding: 12,
+                    direction: "ltr",
                   },
                   this.style.codeBlockContainerStyle,
                 ]}
@@ -292,7 +295,7 @@ export class CometChatRichTextFormatter extends CometChatTextFormatter {
                     style here — but it must never reach the reader as literal markup either.
                     Messages sent before the serializer fix still carry the token inside the
                     fence, so strip rather than render (ENG-38253). */}
-                {markCode(<Text style={[this.style.codeBlockStyle]}>{stripColorTags(content)}</Text>)}
+                {markCode(<Text style={[CODE_DIRECTION, this.style.codeBlockStyle]}>{stripColorTags(content)}</Text>)}
               </View>
             );
             lineIndex++;
@@ -332,6 +335,8 @@ export class CometChatRichTextFormatter extends CometChatTextFormatter {
                 backgroundColor: "transparent",
                 borderRadius: 4,
                 padding: 12,
+                // Code reads left to right in an RTL layout too (CODE_DIRECTION).
+                direction: "ltr",
               },
               this.style.codeBlockContainerStyle,
             ]}
@@ -339,6 +344,7 @@ export class CometChatRichTextFormatter extends CometChatTextFormatter {
             {markCode(
               <Text
                 style={[
+                  CODE_DIRECTION,
                   this.style.codeBlockStyle,
                 ]}
               >
@@ -392,7 +398,7 @@ export class CometChatRichTextFormatter extends CometChatTextFormatter {
             quoteLevelCounters.set(level, currentCount);
             const indent = level * NESTED_LIST_INDENT;
             quoteContent.push(
-              <View key={`ql-${i}`} style={[LIST_ROW_STYLE, indent > 0 ? { marginLeft: indent } : undefined]}>
+              <View key={`ql-${i}`} style={[LIST_ROW_STYLE, indent > 0 ? { marginStart: indent } : undefined]}>
                 <Text style={ORDERED_MARKER_STYLE}>{formatListMarker(currentCount, level)}</Text>
                 <Text style={LIST_CONTENT_STYLE}>
                   {orderedMatch[3].trim() === '' ? ' ' : this.parseInlineFormats(orderedMatch[3])}
@@ -452,7 +458,7 @@ export class CometChatRichTextFormatter extends CometChatTextFormatter {
           const { text: itemText, level } = listItems[i];
           const indent = level * NESTED_LIST_INDENT;
           elements.push(
-            <View key={`bullet-${elements.length}`} style={[LIST_ROW_STYLE, indent > 0 ? { marginLeft: indent } : undefined]}>
+            <View key={`bullet-${elements.length}`} style={[LIST_ROW_STYLE, indent > 0 ? { marginStart: indent } : undefined]}>
               <Text style={BULLET_MARKER_STYLE}>{"‧ "}</Text>
               <Text style={LIST_CONTENT_STYLE}>
                 {itemText.trim() === '' ? ' ' : this.parseInlineFormats(itemText)}
@@ -494,7 +500,7 @@ export class CometChatRichTextFormatter extends CometChatTextFormatter {
           levelCounters.set(level, currentCount);
           const indent = level * NESTED_LIST_INDENT;
           elements.push(
-            <View key={`ordered-${elements.length}`} style={[LIST_ROW_STYLE, indent > 0 ? { marginLeft: indent } : undefined]}>
+            <View key={`ordered-${elements.length}`} style={[LIST_ROW_STYLE, indent > 0 ? { marginStart: indent } : undefined]}>
               <Text style={ORDERED_MARKER_STYLE}>{formatListMarker(currentCount, level)}</Text>
               <Text style={LIST_CONTENT_STYLE}>
                 {itemText.trim() === '' ? ' ' : this.parseInlineFormats(itemText)}
@@ -656,8 +662,10 @@ export class CometChatRichTextFormatter extends CometChatTextFormatter {
           // Use a single Text element (not View) so inline code stays on the
           // same text baseline as surrounding content (mentions, plain text).
           // Text supports backgroundColor, borderRadius, and padding in RN.
+          // ENG-41314: an LRM on each side keeps code LTR in an RTL message — pinLtr() takes a
+          // string, this content can be elements.
           elements.push(markCode(
-            <Text key={`fmt-${keyCounter++}`} style={[this.style.inlineCodeContainerStyle, this.style.inlineCodeStyle]}>{innerContent}</Text>
+            <Text key={`fmt-${keyCounter++}`} style={[this.style.inlineCodeContainerStyle, this.style.inlineCodeStyle]}>{LRM}{innerContent}{LRM}</Text>
           ));
         } else if (match.type === "codeBlock") {
           // Inline ```text``` — render identically to single-backtick inline code
@@ -667,7 +675,7 @@ export class CometChatRichTextFormatter extends CometChatTextFormatter {
             <Text
               key={`fmt-${keyCounter++}`}
               style={[this.style.inlineCodeContainerStyle, this.style.inlineCodeStyle]}
-            >{restoredContent}</Text>
+            >{pinLtr(restoredContent)}</Text>
           ));
         } else if (match.type === "textColor" && match.color) {
           // Re-validate at render time: the hex reaching here came off the wire, and an

@@ -39,9 +39,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     height: 56,
-    paddingLeft: 15,
+    paddingStart: 15,
   },
-  iconContainer: { paddingRight: 25, alignItems: "center" },
+  iconContainer: { paddingEnd: 25, alignItems: "center" },
   headingText: { fontSize: 20, fontWeight: "600", color: "#000" },
 });
 export default Header;

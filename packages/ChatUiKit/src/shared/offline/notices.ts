@@ -1,12 +1,13 @@
 /**
- * Localized text for offline notices (README §4 strings). Keys with a count have `_ONE` and
- * `_OTHER` variants, picked with `Intl.PluralRules` for the current language (falling back to
- * one/other when Intl is unavailable); `{count}` is replaced with the count. Languages whose
- * plural rules have more forms phrase `_OTHER` so it reads correctly for every count.
+ * Localized text for offline notices (README §4 strings). Keys with a count have a form per CLDR
+ * plural category (`_ONE` / `_OTHER` everywhere, plus `_ZERO` / `_TWO` / `_FEW` / `_MANY` where the
+ * language has them), picked by pluralCountLabel; `{count}` is replaced with the count in the
+ * language's digits.
  *
  * @internal
  */
-import { getCurrentLanguage } from "../resources/CometChatLocalizeNew/LocalizationManager";
+import { pluralCountLabel } from "../helper/pluralRules";
+import { Language } from "../resources/CometChatLocalizeNew/type";
 import { OfflineNotice } from "./OfflineHub";
 
 export type Translate = (key: string) => string;
@@ -35,22 +36,15 @@ export const OFFLINE_STRING_KEYS = Object.freeze({
   sendInFlight: "OFFLINE_SEND_IN_FLIGHT",
 });
 
-function pluralCategory(count: number): "one" | "other" {
-  try {
-    const rules = new Intl.PluralRules(getCurrentLanguage() || "en");
-    return rules.select(count) === "one" ? "one" : "other";
-  } catch {
-    return count === 1 ? "one" : "other";
-  }
+/**
+ * `key` for `count` in `language`: pass the language `t` translates into (useCometChatTranslation's
+ * `language`); the default is the global language, which the provider sets a render later.
+ */
+export function localizedPlural(t: Translate, key: string, count: number, language?: Language): string {
+  return pluralCountLabel((k) => String(t(k) ?? ""), key, count, language);
 }
 
-/** `key` for `count`, from `key_ONE` / `key_OTHER`. */
-export function localizedPlural(t: Translate, key: string, count: number): string {
-  const text = t(`${key}_${pluralCategory(count) === "one" ? "ONE" : "OTHER"}`);
-  return String(text ?? "").replace(/\{count\}/g, String(count));
-}
-
-export function offlineNoticeText(notice: OfflineNotice, t: Translate): string {
+export function offlineNoticeText(notice: OfflineNotice, t: Translate, language?: Language): string {
   switch (notice.kind) {
     case "unsent_message_removed":
       return t(OFFLINE_STRING_KEYS.unsentMessageRemoved);
@@ -59,9 +53,9 @@ export function offlineNoticeText(notice: OfflineNotice, t: Translate): string {
     case "file_too_large_offline":
       return t(OFFLINE_STRING_KEYS.fileTooLarge);
     case "messages_not_sent":
-      return localizedPlural(t, OFFLINE_STRING_KEYS.messagesNotSent, notice.count ?? 1);
+      return localizedPlural(t, OFFLINE_STRING_KEYS.messagesNotSent, notice.count ?? 1, language);
     case "unsent_messages_lost":
-      return localizedPlural(t, OFFLINE_STRING_KEYS.unsentMessagesLost, notice.count ?? 1);
+      return localizedPlural(t, OFFLINE_STRING_KEYS.unsentMessagesLost, notice.count ?? 1, language);
     case "unsent_messages_maybe_lost":
       return t(OFFLINE_STRING_KEYS.unsentMessagesMaybeLost);
     case "send_in_flight":

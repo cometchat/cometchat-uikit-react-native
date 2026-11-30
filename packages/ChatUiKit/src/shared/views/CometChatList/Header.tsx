@@ -15,6 +15,7 @@ import { useTheme } from "../../../theme";
 import { useCometChatTranslation } from "../../resources/CometChatLocalizeNew";
 import { Icon } from "../../icons/Icon";
 import styles from "./styles";
+import { TEXT_START, useInputTextAlign } from "../../helper/layoutDirection";
 
 /**
  * Props for the Header component.
@@ -170,11 +171,12 @@ export default function Header({
   titleSeparatorStyle = {},
   searchStyle,
   hideHeader = false,
-  backButtonIconContainerStyle = { marginLeft: 10 },
+  backButtonIconContainerStyle = { marginStart: 10 },
   SearchView,
   onSearchBarClicked,
 }: HeaderProps) {
   const theme = useTheme();
+  const inputAlign = useInputTextAlign(); // ENG-41384
   const { t } = useCometChatTranslation();
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   // Callers that pass nothing used to get a hardcoded English "Search", which
@@ -209,7 +211,7 @@ export default function Header({
                       ellipsizeMode='tail'
                       numberOfLines={1}
                       allowFontScaling={true}                
-                      style={[{ color: theme.color.textPrimary }, titleStyle]}
+                      style={[TEXT_START, { color: theme.color.textPrimary }, titleStyle]}
                     >
                       {title}
                     </Text>
@@ -331,6 +333,7 @@ export default function Header({
                   numberOfLines={1}
                   allowFontScaling={false}
                   style={[
+                    inputAlign,
                     {
                       flex: 1,
                       color: theme.color.textPrimary,

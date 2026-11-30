@@ -19,6 +19,8 @@ import { OutgoingCallStyle } from "./styles";
 import { DeepPartial } from "../../shared/helper/types";
 import { useCometChatTranslation } from "../../shared/resources/CometChatLocalizeNew";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { LayoutDirectionContext, directionStyle, useComponentLayoutDirection } from "../../shared/helper/layoutDirection";
+import { stripBidiControls } from "../../shared/helper/textDirection";
 
 const listenerId = "callListener_" + Date.now() + "_" + (++__listenerIdCounter);
 const CometChatCalls = CallingPackage.CometChatCalls;
@@ -29,6 +31,8 @@ const CometChatCalls = CallingPackage.CometChatCalls;
  * @interface CometChatOutgoingCallInterface
  */
 export interface CometChatOutgoingCallInterface {
+  /** Lays this component out `"ltr"` or `"rtl"`, overriding the kit's global `layoutDirection`. Not set = inherit. */
+  layoutDirection?: "ltr" | "rtl";
   /**
    * The outgoing call object, can be a CometChat.Call or CometChat.CustomMessage.
    */
@@ -101,6 +105,8 @@ export const CometChatOutgoingCall = (props: CometChatOutgoingCallInterface): JS
     EndCallView,
     onError,
   } = props;
+  // ENG-41333: own setting → enclosing component → global; drives the root and the context.
+  const direction = useComponentLayoutDirection(props.layoutDirection);
 
   // State to track whether the call is connected.
   const [isCallConnected, setCallConnected] = useState(false);
@@ -272,9 +278,10 @@ export const CometChatOutgoingCall = (props: CometChatOutgoingCallInterface): JS
     setModalVisible(false);
   };
 
-  const callReceiverName = call?.getReceiver?.().getName?.() ?? "Unknown";
+  const callReceiverName = stripBidiControls(call?.getReceiver?.().getName?.()) || "Unknown";
 
   return (
+    <LayoutDirectionContext.Provider value={direction}>
     <Modal
       transparent
       animationType='fade'
@@ -290,7 +297,7 @@ export const CometChatOutgoingCall = (props: CometChatOutgoingCallInterface): JS
           callSettingsBuilder={callSettings.current!}
         />
       ) : (
-        <SafeAreaView style={{ flex: 1 }}>
+        <SafeAreaView style={[{ flex: 1 }, directionStyle(direction)]}>
           <View style={outgoingCallStyle.containerStyle}>
             {TitleView ? (
               TitleView(call)
@@ -337,5 +344,6 @@ export const CometChatOutgoingCall = (props: CometChatOutgoingCallInterface): JS
         </SafeAreaView>
       )}
     </Modal>
+    </LayoutDirectionContext.Provider>
   );
 };

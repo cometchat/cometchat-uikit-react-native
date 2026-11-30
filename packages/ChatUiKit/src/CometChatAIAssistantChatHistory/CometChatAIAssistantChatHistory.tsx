@@ -19,10 +19,15 @@ import { CometChatTooltipMenu } from "../shared/views/CometChatTooltipMenu";
 import { CometChatConfirmDialog } from "../shared/views/CometChatConfirmDialog";
 import Delete from "../shared/icons/components/delete";
 import { useCometChatTranslation } from "../shared/resources/CometChatLocalizeNew";
+import { useLocalizedDate } from "../shared/helper/useLocalizedDateHook";
+import { LocalizedDateHelper } from "../shared/helper/LocalizedDateHelper";
 import { skipNextAgentAutoLoad } from "../CometChatMessageList/CometChatMessageList";
+import { LayoutDirectionContext, directionStyle, useComponentLayoutDirection } from "../shared/helper/layoutDirection";
 
 
 interface CometChatAIAssistantChatHistoryProps {
+  /** Lays this component out `"ltr"` or `"rtl"`, overriding the kit's global `layoutDirection`. Not set = inherit. */
+  layoutDirection?: "ltr" | "rtl";
   /**
    * A `CometChat.User` object representing the participant of the chat whose message history is displayed.
    */
@@ -86,9 +91,12 @@ const CometChatAIAssistantChatHistory: React.FC<CometChatAIAssistantChatHistoryP
     style = {},
     LoadingStateView
   } = props;
+  // ENG-41333: own setting → enclosing component → global; drives the root and the context.
+  const direction = useComponentLayoutDirection(props.layoutDirection);
 
   const theme = useTheme();
   const {t}=useCometChatTranslation();
+  const { formatDate } = useLocalizedDate();
   
   // Create fallback styles if theme.chatHistoryStyles doesn't exist
   const defaultStyles = useMemo(() => {
@@ -157,66 +165,33 @@ const CometChatAIAssistantChatHistory: React.FC<CometChatAIAssistantChatHistoryP
   /**
    * Function to get formatted date label
    */
+  // Today / Yesterday / weekday / date in the kit language — the same labels as the message
+  // list's date separators (was hard-coded English and 'en-US' dates).
   const getDateLabel = useCallback((timestamp: number): string => {
-    const messageDate = new Date(timestamp * 1000);
-    const today = new Date();
-    const yesterday = new Date(today);
-    yesterday.setDate(yesterday.getDate() - 1);
-    
-    if (messageDate.toDateString() === today.toDateString()) {
-      return 'Today';
-    } else if (messageDate.toDateString() === yesterday.toDateString()) {
-      return 'Yesterday';
-    } else {
-      // Check if it's within the last week
-      const oneWeekAgo = new Date(today);
-      oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
-      
-      if (messageDate >= oneWeekAgo) {
-        return messageDate.toLocaleDateString('en-US', { weekday: 'long' });
-      } else {
-        return messageDate.toLocaleDateString('en-US', { 
-          month: 'long', 
-          day: 'numeric',
-          year: messageDate.getFullYear() !== today.getFullYear() ? 'numeric' : undefined
-        });
-      }
-    }
-  }, []);
+    return formatDate(timestamp * 1000, LocalizedDateHelper.patterns.dayDateFormat);
+  }, [formatDate]);
 
   /**
    * Function to group messages by date
    */
   const groupedMessages = useMemo((): GroupedMessage[] => {
     const groups: { [key: string]: CometChat.TextMessage[] } = {};
-    
+    const newest: { [key: string]: number } = {};
+
     messageList.forEach(message => {
       const label = getDateLabel(message.getSentAt());
       if (!groups[label]) {
         groups[label] = [];
+        newest[label] = 0;
       }
       groups[label].push(message);
+      newest[label] = Math.max(newest[label], message.getSentAt() ?? 0);
     });
-    
-    // Sort groups by date priority
-    const sortOrder = ['Today', 'Yesterday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-    
+
+    // Newest group first, by its newest message. The labels are translated now, so the old sort
+    // by English label text ('Today', 'Yesterday', 'Monday', …) no longer applies.
     return Object.entries(groups)
-      .sort(([a], [b]) => {
-        const aIndex = sortOrder.indexOf(a);
-        const bIndex = sortOrder.indexOf(b);
-        
-        if (aIndex !== -1 && bIndex !== -1) {
-          return aIndex - bIndex;
-        } else if (aIndex !== -1) {
-          return -1;
-        } else if (bIndex !== -1) {
-          return 1;
-        } else {
-          // Both are dates, sort by most recent first
-          return b.localeCompare(a);
-        }
-      })
+      .sort(([a], [b]) => newest[b] - newest[a])
       .map(([title, data]) => ({ title, data }));
   }, [messageList, getDateLabel]);
 
@@ -230,7 +205,14 @@ const CometChatAIAssistantChatHistory: React.FC<CometChatAIAssistantChatHistoryP
         // **bold**) so titles read cleanly instead of showing raw tags/markers.
         return stripRichText(message.getText());
       } else if (message instanceof CometChat.MediaMessage) {
-        return `${message.getType()} message`;
+        const type = message.getType();
+        return t(
+          type === 'image' ? 'MESSAGE_IMAGE'
+            : type === 'video' ? 'MESSAGE_VIDEO'
+            : type === 'audio' ? 'MESSAGE_AUDIO'
+            : type === 'file' ? 'MESSAGE_FILE'
+            : 'MESSAGE'
+        );
       } else if (message instanceof CometChat.CustomMessage) {
         // Handle assistant messages
         if (message.getType() === 'assistant' && message.getData()) {
@@ -241,17 +223,17 @@ const CometChatAIAssistantChatHistory: React.FC<CometChatAIAssistantChatHistoryP
             return stripRichText(data.text);
           }
         }
-        return 'Custom message';
+        return t('MESSAGE');
       } else if (message.getType() === 'groupMember') {
-        return 'Group action message';
+        return t('MESSAGE');
       } else {
-        return 'Message';
+        return t('MESSAGE');
       }
     } catch (error) {
       errorHandler(error, "getMessageText");
-      return 'Message';
+      return t('MESSAGE');
     }
-  }, [errorHandler]);
+  }, [errorHandler, t]);
 
   /**
    * Function to check if message can be deleted
@@ -532,7 +514,8 @@ const CometChatAIAssistantChatHistory: React.FC<CometChatAIAssistantChatHistoryP
   }, []);
 
   return (
-    <View style={mergedStyle.containerStyle}>
+    <LayoutDirectionContext.Provider value={direction}>
+    <View style={[mergedStyle.containerStyle, directionStyle(direction)]}>
       {/* Tooltip Menu for Delete Option */}
       {/* Only show tooltip menu if the message is deletable */}
       {longPressedMessage.current && canDeleteMessage(longPressedMessage.current) && (
@@ -545,7 +528,7 @@ const CometChatAIAssistantChatHistory: React.FC<CometChatAIAssistantChatHistoryP
             nativeEvent: tooltipPosition.current,
           }}
           menuItems={[{
-            text: "Delete",
+            text: t("DELETE"),
             onPress: () => {
               setConfirmDelete(longPressedMessage.current?.getId());
               setTooltipVisible(false);
@@ -564,11 +547,11 @@ const CometChatAIAssistantChatHistory: React.FC<CometChatAIAssistantChatHistoryP
 
       {/* Confirm Delete Dialog */}
       <CometChatConfirmDialog
-        titleText="Delete Message"
+        titleText={t("DELETE_MESSAGE")}
         icon={<Icon name='delete' size={theme.spacing.spacing.s12} color={theme.color.error} />}
-        cancelButtonText="Cancel"
-        confirmButtonText="Delete"
-        messageText="Are you sure you want to delete this message?"
+        cancelButtonText={t("CANCEL")}
+        confirmButtonText={t("DELETE")}
+        messageText={t("DELETE_MESSAGE_CONFIRM")}
         isOpen={confirmDelete !== undefined}
         onCancel={() => setConfirmDelete(undefined)}
         onConfirm={() => {
@@ -629,6 +612,7 @@ const CometChatAIAssistantChatHistory: React.FC<CometChatAIAssistantChatHistoryP
         />
       )}
     </View>
+    </LayoutDirectionContext.Provider>
   );
 };
 

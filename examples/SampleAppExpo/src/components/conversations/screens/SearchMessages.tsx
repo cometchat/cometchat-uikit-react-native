@@ -131,11 +131,11 @@ const SearchMessages: React.FC<Props> = ({ route, navigation }) => {
 
 
   // Determine placeholder text
-  let searchPlaceholder = "Search";
+  let searchPlaceholder = t('SEARCH');
   if (user && user.getName()) {
-    searchPlaceholder = `Search in ${user.getName()}`;
+    searchPlaceholder = t('APP_SEARCH_IN').replace('{name}', () => user.getName());
   } else if (group && group.getName()) {
-    searchPlaceholder = `Search in ${group.getName()}`;
+    searchPlaceholder = t('APP_SEARCH_IN').replace('{name}', () => group.getName());
   }
 
   return (

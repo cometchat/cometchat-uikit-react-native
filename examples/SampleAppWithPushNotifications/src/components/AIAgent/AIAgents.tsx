@@ -1,5 +1,9 @@
 import {CometChat} from '@cometchat/chat-sdk-react-native';
-import {CometChatUsers, useTheme} from '@cometchat/chat-uikit-react-native';
+import {
+  CometChatUsers,
+  useCometChatTranslation,
+  useTheme,
+} from '@cometchat/chat-uikit-react-native';
 import React, {useCallback, useLayoutEffect} from 'react';
 import {SafeAreaView} from 'react-native';
 import {useFocusEffect, useNavigation} from '@react-navigation/native';
@@ -10,6 +14,7 @@ type AIAgentNavigationProp = StackNavigationProp<RootStackParamList, 'AIAgents'>
 
 const AIAgents: React.FC = () => {
   const theme = useTheme();
+  const {t} = useCometChatTranslation();
   const navigation = useNavigation<AIAgentNavigationProp>();
   const [shouldHide, setShouldHide] = React.useState(false);
 
@@ -27,7 +32,7 @@ const AIAgents: React.FC = () => {
   useLayoutEffect(() => {
     navigation.setOptions({
       headerShown: false,
-      title: 'AI Assistants',
+      title: t('AI_ASSISTANTS'),
       headerStyle: {
         backgroundColor: theme.color.background1,
       },
@@ -35,7 +40,7 @@ const AIAgents: React.FC = () => {
         color: theme.color.textPrimary,
       },
     });
-  }, [navigation, theme]);
+  }, [navigation, theme, t]);
 
   const handleUserPress = (user: CometChat.User) => {
     navigation.navigate('Messages', { user });
@@ -45,7 +50,7 @@ const AIAgents: React.FC = () => {
     <SafeAreaView style={{flex: 1, backgroundColor: theme.color.background1}}>
       <CometChatUsers
         onItemPress={handleUserPress}
-        title='Assistants'
+        title={t('APP_ASSISTANTS')}
         showBackButton={true}
         onBack={() => navigation.goBack()}
         usersRequestBuilder={new CometChat.UsersRequestBuilder()

@@ -51,27 +51,27 @@ export const Style = StyleSheet.create({
   leftIconsContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginRight: 12,
+    marginEnd: 12,
   },
   // Left icons container - top aligned for expanded state
   leftIconsContainerTop: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    marginRight: 12,
+    marginEnd: 12,
     paddingTop: 0,
   },
   // Right icons container with spacing (matches Figma: Icons right - gap 16px)
   rightIconsContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginLeft: 12,
+    marginStart: 12,
     gap: 16,
   },
   // Right icons container - top aligned for expanded state
   rightIconsContainerTop: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    marginLeft: 12,
+    marginStart: 12,
     paddingTop: 0,
     gap: 16,
   },
@@ -156,7 +156,7 @@ export const Style = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingTop: 5,
-    paddingLeft: 5,
+    paddingStart: 5,
     borderTopWidth: 1,
   },
   // Mention limit icon
@@ -166,7 +166,7 @@ export const Style = StyleSheet.create({
   },
   // Mention limit text
   mentionLimitText: {
-    marginLeft: 5,
+    marginStart: 5,
   },
 });
 
@@ -188,7 +188,7 @@ const getAttachmentOptionsStyle = (
       titleStyle: {
         ...typography.body.regular,
         color: color.textPrimary,
-        paddingLeft: spacing.padding.p1,
+        paddingStart: spacing.padding.p1,
       },
       iconStyle: {
         height: 24,

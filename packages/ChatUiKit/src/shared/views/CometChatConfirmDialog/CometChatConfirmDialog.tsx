@@ -13,7 +13,9 @@ import {
   ViewStyle,
 } from "react-native";
 import { useTheme } from "../../../theme";
+import { useCometChatTranslation } from "../../resources/CometChatLocalizeNew";
 import { Icon } from "../../icons/Icon";
+import { directionStyle, useComponentLayoutDirection } from "../../helper/layoutDirection";
 
 /**
  * Props for the CometChatConfirmDialog component.
@@ -101,6 +103,7 @@ export interface CometChatConfirmDialogInterface {
  * The rendered confirmation dialog.
  */
 export const CometChatConfirmDialog = (props: CometChatConfirmDialogInterface) => {
+  const { t } = useCometChatTranslation();
   const {
     onConfirm,
     onCancel,
@@ -118,11 +121,13 @@ export const CometChatConfirmDialog = (props: CometChatConfirmDialogInterface) =
     confirmButtonTextStyle = {},
     titleText = "",
     messageText = "",
-    cancelButtonText = "Cancel",
-    confirmButtonText = "Delete",
+    cancelButtonText = t("CANCEL"),
+    confirmButtonText = t("DELETE"),
   } = props;
 
   const theme = useTheme();
+  // Modal content is a new native root: give it the opener's direction (ENG-41333, §4.7).
+  const direction = useComponentLayoutDirection();
 
   return (
     <Modal
@@ -132,7 +137,7 @@ export const CometChatConfirmDialog = (props: CometChatConfirmDialogInterface) =
       onRequestClose={onCancel}
       onDismiss={onDismiss}
     >
-      <Pressable onPress={onCancel} style={styles.wrapper}>
+      <Pressable onPress={onCancel} style={[styles.wrapper, directionStyle(direction)]}>
         <View style={[theme.confirmDialogStyles.containerStyle, containerStyle]}>
           {icon && (
             <View style={[theme.confirmDialogStyles.iconContainerStyle, iconContainerStyle]}>

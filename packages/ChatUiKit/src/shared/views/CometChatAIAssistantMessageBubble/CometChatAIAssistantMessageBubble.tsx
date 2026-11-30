@@ -4,6 +4,7 @@ import Markdown from 'react-native-markdown-display';
 import { CometChat } from '@cometchat/chat-sdk-react-native';
 import { CometChatCardView } from '@cometchat/cards-react-native';
 import { useTheme } from '../../../theme';
+import { CODE_DIRECTION } from '../../helper/layoutDirection';
 import { CometChatTheme } from '../../../theme/type';
 import { CometChatUIEventHandler, CometChatUIEvents } from '../../events';
 
@@ -56,7 +57,8 @@ const CometChatAIAssistantMessageBubble: React.FC<CometChatAIAssistantMessageBub
       backgroundColor: bubbleStyle?.containerStyle?.backgroundColor || 'transparent',
       borderRadius: bubbleStyle?.containerStyle?.borderRadius || theme.spacing.radius.r3,
       minWidth: bubbleStyle?.containerStyle?.minWidth || 90,
-      alignSelf: bubbleStyle?.containerStyle?.alignSelf || 'flex-start',
+      // Fill the bubble (it gets fillWidth): markdown has no natural width to shrink to.
+      alignSelf: bubbleStyle?.containerStyle?.alignSelf || 'stretch',
       maxWidth: '100%',
       overflow: 'hidden',
       ...bubbleStyle?.containerStyle,
@@ -100,6 +102,7 @@ const CometChatAIAssistantMessageBubble: React.FC<CometChatAIAssistantMessageBub
       padding: theme.spacing.padding.p0_5,
     },
     code_block: {
+      ...CODE_DIRECTION,
       backgroundColor: theme.color.background3,
       color: bubbleStyle?.textStyle?.color || theme.color.receiveBubbleText,
       borderRadius: theme.spacing.radius.r2,
@@ -107,6 +110,7 @@ const CometChatAIAssistantMessageBubble: React.FC<CometChatAIAssistantMessageBub
       fontFamily: 'monospace',
     },
     fence: {
+      ...CODE_DIRECTION,
       backgroundColor: theme.color.background3,
       color: bubbleStyle?.textStyle?.color || theme.color.receiveBubbleText,
       borderRadius: theme.spacing.radius.r2,
@@ -137,7 +141,7 @@ const CometChatAIAssistantMessageBubble: React.FC<CometChatAIAssistantMessageBub
       padding: 0,
     },
     th: {
-      borderRightWidth: 1,
+      borderEndWidth: 1,
       borderBottomWidth: 1,
       borderColor: theme.color.borderDefault,
       backgroundColor: theme.color.background3,
@@ -148,10 +152,10 @@ const CometChatAIAssistantMessageBubble: React.FC<CometChatAIAssistantMessageBub
       fontSize: bubbleStyle?.textStyle?.fontSize || theme.typography.body.regular.fontSize,
       margin: 0,
       borderTopWidth: 0,
-      borderLeftWidth: 0,
+      borderStartWidth: 0,
     },
     td: {
-      borderRightWidth: 1,
+      borderEndWidth: 1,
       borderBottomWidth: 1,
       borderColor: theme.color.borderDefault,
       backgroundColor: theme.color.background1,
@@ -161,7 +165,7 @@ const CometChatAIAssistantMessageBubble: React.FC<CometChatAIAssistantMessageBub
       fontSize: bubbleStyle?.textStyle?.fontSize || theme.typography.body.regular.fontSize,
       margin: 0,
       borderTopWidth: 0,
-      borderLeftWidth: 0,
+      borderStartWidth: 0,
     },
     tr: {
       borderBottomWidth: 0,
@@ -219,9 +223,9 @@ const CometChatAIAssistantMessageBubble: React.FC<CometChatAIAssistantMessageBub
       color: bubbleStyle?.textStyle?.color || theme.color.receiveBubbleText,
     },
     blockquote: {
-      borderLeftWidth: 3,
-      borderLeftColor: theme.color.borderDefault,
-      paddingLeft: theme.spacing.padding.p2,
+      borderStartWidth: 3,
+      borderStartColor: theme.color.borderDefault,
+      paddingStart: theme.spacing.padding.p2,
       color: theme.color.textSecondary,
     },
     link: {

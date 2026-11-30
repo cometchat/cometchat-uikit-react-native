@@ -27,6 +27,7 @@ import {
 } from "../constants/UIKitConstants";
 import { CometChatUiKitConstants } from "../index";
 import { CometChatMessageComposerAction } from "../helper/types";
+import { groupActionText } from "../utils/groupActionText";
 import { Icon, IconName } from "../icons/Icon";
 import { getMessagePreviewInternal } from "../utils/MessageUtils";
 import { canPin, isPinned, isPinSaveEligible, isSaved, PinSaveConfig } from "../utils/PinSaveHelper";
@@ -1342,9 +1343,6 @@ export class MessageDataSource implements DataSource {
  * Returns a localized group action message string for group events (added, kicked, banned, etc.)
  */
   getActionMessage(message: any): string {
-
-    let actionMessage = "";
-
     if (!message || typeof message !== "object") {
       return "";
     }
@@ -1364,94 +1362,19 @@ export class MessageDataSource implements DataSource {
       return message.message || "";
     }
 
-    // Names (JOINED/LEFT only need byName)
-    const byName = actionBy?.name || "User";
-    const onName = requiresActionOn ? (actionOn?.name || "User") : "";
-
-    const GroupMemberAction = {
-      ADDED: "added",
-      JOINED: "joined",
-      LEFT: "left",
-      KICKED: "kicked",
-      BANNED: "banned",
-      UNBANNED: "unbanned",
-      SCOPE_CHANGE: "scopeChanged",
-    } as const;
-
-    switch (action) {
-      case GroupMemberAction.ADDED:
-        // Use template string with placeholders for names
-        actionMessage = t("MESSAGE_LIST_ACTION_ADDED").replace("${byName}", byName).replace("${onName}", onName);
-        // Fallback to simpler format if template is missing
-        if (actionMessage === "MESSAGE_LIST_ACTION_ADDED") {
-          actionMessage = `${byName} ${t("ADDED")} ${onName}`;
-        }
-        break;
-
-      case GroupMemberAction.JOINED:
-        // No onName needed
-        actionMessage = t("MESSAGE_LIST_ACTION_JOINED").replace("${byName}", byName);
-        if (actionMessage === "MESSAGE_LIST_ACTION_JOINED") {
-          actionMessage = `${byName} ${t("JOINED")}`;
-        }
-        break;
-
-      case GroupMemberAction.LEFT:
-        // No onName needed
-        actionMessage = t("MESSAGE_LIST_ACTION_LEFT").replace("${byName}", byName);
-        if (actionMessage === "MESSAGE_LIST_ACTION_LEFT") {
-          actionMessage = `${byName} ${t("LEFT")}`;
-        }
-        break;
-
-      case GroupMemberAction.KICKED:
-        actionMessage = t("MESSAGE_LIST_ACTION_KICKED").replace("${byName}", byName).replace("${onName}", onName);
-        if (actionMessage === "MESSAGE_LIST_ACTION_KICKED") {
-          actionMessage = `${byName} ${t("KICKED")} ${onName}`;
-        }
-        break;
-
-      case GroupMemberAction.BANNED:
-        actionMessage = t("MESSAGE_LIST_ACTION_BANNED").replace("${byName}", byName).replace("${onName}", onName);
-        if (actionMessage === "MESSAGE_LIST_ACTION_BANNED") {
-          actionMessage = `${byName} ${t("BANNED")} ${onName}`;
-        }
-        break;
-
-      case GroupMemberAction.UNBANNED:
-        actionMessage = t("MESSAGE_LIST_ACTION_UNBANNED").replace("${byName}", byName).replace("${onName}", onName);
-        if (actionMessage === "MESSAGE_LIST_ACTION_UNBANNED") {
-          actionMessage = `${byName} ${t("UNBANNED")} ${onName}`;
-        }
-        break;
-
-      case GroupMemberAction.SCOPE_CHANGE: {
-        const newScope =
-          message.newScope ||
-          message.data?.extras?.scope?.new ||
-          message.rawMessage?.data?.extras?.scope?.new ||
-          "";
-
-        const translatedRole = newScope ? t(newScope.toUpperCase()) : "";
-
-        // Template with three placeholders
-        actionMessage = t("MESSAGE_LIST_ACTION_SCOPE_CHANGED")
-          .replace("${byName}", byName)
-          .replace("${onName}", onName)
-          .replace("${role}", translatedRole);
-
-        if (actionMessage === "MESSAGE_LIST_ACTION_SCOPE_CHANGED") {
-          actionMessage = `${byName} ${t("MADE")} ${onName} ${translatedRole}`.trim();
-        }
-        break;
-      }
-
-      default:
-        actionMessage = message.message || "";
-        break;
-    }
-
-    return actionMessage;
+    const newScope =
+      message.newScope ||
+      message.data?.extras?.scope?.new ||
+      message.rawMessage?.data?.extras?.scope?.new ||
+      "";
+    // RTL parity (Android GroupActionText.kt): "You …" / "… you" for the logged-in user. The
+    // action's users can be SDK objects or raw JSON (conversation list preview), so read both.
+    const myUid = CometChatUIKit.loggedInUser?.getUid?.();
+    const uidOf = (user: any) => user?.getUid?.() ?? user?.uid;
+    const self = myUid
+      ? { actor: uidOf(actionBy) === myUid, target: !!actionOn && uidOf(actionOn) === myUid }
+      : {};
+    return groupActionText(action, actionBy?.name, actionOn?.name, t, newScope, message.message || "", self);
   }
 
   getGroupActionBubble(message: CometChat.BaseMessage, theme: CometChatTheme): JSX.Element | null {
@@ -1537,8 +1460,8 @@ export class MessageDataSource implements DataSource {
           backgroundColor: isOutgoingMessage ? theme.color.extendedPrimary800 : theme.color.neutral400,
           borderRadius: 8,
           borderWidth: 0,
-          borderLeftWidth: 3,
-          borderLeftColor: isOutgoingMessage ? theme.color.staticWhite : theme.color.borderHighlight,
+          borderStartWidth: 3,
+          borderStartColor: isOutgoingMessage ? theme.color.staticWhite : theme.color.borderHighlight,
           margin:2,
           width:"98%"
         }}
@@ -2819,7 +2742,7 @@ export const internalMessageDataSource = new MessageDataSource();
 
 const styles = StyleSheet.create({
   aiCopyIcon: {
-    marginLeft: 10,
+    marginStart: 10,
     marginBottom: -20,
   },
 });

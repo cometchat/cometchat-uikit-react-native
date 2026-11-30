@@ -22,6 +22,7 @@ import { CometChatTheme } from "../theme/type";
 import { deepMerge } from "../shared/helper/helperFunctions";
 import { DeepPartial } from "../shared/helper/types";
 import { useCometChatTranslation } from "../shared/resources/CometChatLocalizeNew";
+import { LayoutDirectionContext, directionStyle, useComponentLayoutDirection } from "../shared/helper/layoutDirection";
 
 const listenerId = "uiEvents_" + Date.now() + "_" + (++__listenerIdCounter);
 
@@ -33,6 +34,8 @@ type Recipient = {
 };
 
 export interface CometChatMessageInformationInterface {
+  /** Lays this component out `"ltr"` or `"rtl"`, overriding the kit's global `layoutDirection`. Not set = inherit. */
+  layoutDirection?: "ltr" | "rtl";
   title?: string;
   /**
    * Text formatters, only needed when this screen is used on its own — opened from the message
@@ -79,6 +82,8 @@ export const CometChatMessageInformation = (props: CometChatMessageInformationIn
     LoadingStateView,
     style,
   } = props;
+  // ENG-41333: own setting → enclosing component → global; drives the root and the context.
+  const direction = useComponentLayoutDirection(props.layoutDirection);
 
   const defaultReceiptTimestampForUser = "----";
   const theme = useTheme();
@@ -346,7 +351,8 @@ export const CometChatMessageInformation = (props: CometChatMessageInformationIn
   }, [message, receipts]);
 
   return (
-    <View style={mergedStyle.containerStyle}>
+    <LayoutDirectionContext.Provider value={direction}>
+    <View style={[mergedStyle.containerStyle, directionStyle(direction)]}>
       <View style={mergedStyle.titleContainerStyle}>
         <View style={{ flex: 1, alignItems: "center" }}>
           <Text style={mergedStyle.titleStyle}>{title}</Text>
@@ -384,5 +390,6 @@ export const CometChatMessageInformation = (props: CometChatMessageInformationIn
         />
       )}
     </View>
+    </LayoutDirectionContext.Provider>
   );
 };

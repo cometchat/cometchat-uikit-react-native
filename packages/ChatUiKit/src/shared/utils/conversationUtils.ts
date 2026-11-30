@@ -106,16 +106,14 @@ export class CometChatConversationUtils {
 
       if (lastMessage.getCategory() == "call") {
         let color: ColorValue | undefined = theme?.color?.textSecondary;
-        let text = "Video call";
+        const isAudio = lastMessage.getType() == "audio";
+        let text = t(isAudio ? "VOICE_CALL" : "VIDEO_CALL");
         let iconName: IconName = "phone-incoming-fill";
-        if (lastMessage.getType() == "audio") {
-          text = "Voice call";
-        }
         if (uid === lastMessage.getSender()?.getUid()) {
           iconName = "phone-outgoing-fill";
         } else if ((lastMessage as CometChat.Call).getAction() === "unanswered") {
           color = theme?.color?.error;
-          text = "Missed " + text.toLowerCase();
+          text = t(isAudio ? "MISSED_VOICE_CALL" : "MISSED_VIDEO_CALL");
         }
 
         return getMessagePreviewInternal(iconName, text, {iconColor: color, theme});

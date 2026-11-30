@@ -13,7 +13,8 @@ import {
   useCometChatTranslation,
   useTheme,
   useLocalizedDate,
-  LocalizedDateHelper
+  LocalizedDateHelper,
+  localizeDigits,
 } from '@cometchat/chat-uikit-react-native';
 import {CallHistory} from './CallHistory';
 import {CallLogDetailHeader} from './CallLogDetailHeader';
@@ -262,8 +263,12 @@ export const CallDetails: React.FC<Props> = ({route, navigation}) => {
     const totalSeconds = Math.round(decimalMinutes * 60); // Convert to seconds
     const minutes = Math.floor(totalSeconds / 60); // Get whole minutes
     const seconds = totalSeconds % 60; // Get remaining seconds
-    return `${minutes} min  ${seconds} sec`;
-  }, []);
+    return localizeDigits(
+      t('APP_CALL_DURATION')
+        .replace('{minutes}', String(minutes))
+        .replace('{seconds}', String(seconds)),
+    );
+  }, [t]);
 
   const getFormattedInitiatedAt = useCallback(() => {
     if (!call || !call.getInitiatedAt()) return '';

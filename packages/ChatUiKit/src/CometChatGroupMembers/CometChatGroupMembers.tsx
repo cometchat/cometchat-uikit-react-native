@@ -19,6 +19,7 @@ import { CometChat } from "@cometchat/chat-sdk-react-native";
 import { CometChatList, CometChatListProps } from "../shared";
 import { MessageTypeConstants } from "../shared/constants/UIKitConstants";
 import { deepMerge } from "../shared/helper/helperFunctions";
+import { sentenceWithNames } from "../shared/helper/textDirection";
 import { DeepPartial } from "../shared/helper/types";
 import { Icon } from "../shared/icons/Icon";
 import {
@@ -38,6 +39,7 @@ import Block from "../shared/icons/components/block";
 import Cancel from "../shared/icons/components/cancel";
 import { JSX } from "react";
 import { useCometChatTranslation } from "../shared/resources/CometChatLocalizeNew";
+import { LayoutDirectionContext, directionStyle, useComponentLayoutDirection } from "../shared/helper/layoutDirection";
 
 /**
  * Props for the CometChatGroupMembers component.
@@ -63,6 +65,8 @@ export interface CometChatGroupMembersInterface
     | "statusIndicatorType"
     | "hideStickyHeader"
   > {
+  /** Lays this component out `"ltr"` or `"rtl"`, overriding the kit's global `layoutDirection`. Not set = inherit. */
+  layoutDirection?: "ltr" | "rtl";
   /**
    * Custom view for subtitle.
    * @param item - Object of CometChat.GroupMember.
@@ -251,6 +255,8 @@ export const CometChatGroupMembers = (props: CometChatGroupMembersInterface) => 
     hideSubmitButton = false,
     ...newProps
   } = props;
+  // ENG-41333: own setting → enclosing component → global; drives the root and the context.
+  const direction = useComponentLayoutDirection(props.layoutDirection);
 
   // Get theme information and merge with provided style overrides.
   const theme = useTheme();
@@ -624,7 +630,8 @@ export const CometChatGroupMembers = (props: CometChatGroupMembersInterface) => 
   };
 
   return (
-    <View style={mergedStyle.containerStyle as ViewStyle}>
+    <LayoutDirectionContext.Provider value={direction}>
+    <View style={[mergedStyle.containerStyle as ViewStyle, directionStyle(direction)]}>
       <CometChatList
         ref={listRef}
         hideHeader={hideHeader}
@@ -827,6 +834,8 @@ export const CometChatGroupMembers = (props: CometChatGroupMembersInterface) => 
                     <TouchableOpacity
                       key={role.value}
                       activeOpacity={isDisabled ? 1 : 0.7}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: selectedRole === role.value, disabled: isDisabled }}
                       onPress={() => {
                         if (!isDisabled) {
                           setSelectedRole(role.value);
@@ -837,14 +846,7 @@ export const CometChatGroupMembers = (props: CometChatGroupMembersInterface) => 
                         mergedStyle?.changeScope?.actionListStyle,
                       ]}
                     >
-                      <Text
-                        style={[
-                          theme.typography.heading4.medium,
-                          { color: theme.color.textPrimary },
-                        ]}
-                      >
-                        {role.display}
-                      </Text>
+                      {/* Android ENG-57439 / design: the radio at the start of the row, then the name. */}
                       <View
                         style={{
                           height: 24,
@@ -867,6 +869,15 @@ export const CometChatGroupMembers = (props: CometChatGroupMembersInterface) => 
                           />
                         )}
                       </View>
+                      <Text
+                        style={[
+                          theme.typography.heading4.medium,
+                          // A long translated role name wraps beside the radio instead of overflowing.
+                          { color: theme.color.textPrimary, flexShrink: 1 },
+                        ]}
+                      >
+                        {role.display}
+                      </Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -985,6 +996,8 @@ export const CometChatGroupMembers = (props: CometChatGroupMembersInterface) => 
             {modalType && (
               <View
                 style={{
+                  // Modal content is a new native root: re-apply this component's direction.
+                  ...directionStyle(direction),
                   ...(modalType === "ban"
                     ? mergedStyle.banModalStyle?.containerStyle
                     : mergedStyle.removeModalStyle?.containerStyle),
@@ -997,8 +1010,9 @@ export const CometChatGroupMembers = (props: CometChatGroupMembersInterface) => 
                       : mergedStyle.removeModalStyle?.iconContainerStyle),
                   }}
                 >
+                  {/* ENG-57318: the design's icons: plain ✕ for Kick, ⊘ for Ban (as the long-press menu). */}
                   <Icon
-                    name='delete'
+                    name={modalType === "ban" ? "block" : "close"}
                     icon={
                       modalType === "ban"
                         ? mergedStyle.banModalStyle?.icon
@@ -1034,9 +1048,8 @@ export const CometChatGroupMembers = (props: CometChatGroupMembersInterface) => 
                         : mergedStyle.removeModalStyle?.titleTextStyle
                     }
                   >
-                    {modalType === "ban"
-                      ? `${t("BAN")} ${selectedItem.getName()} ?`
-                      : `${t("KICK")} ${selectedItem.getName()} ?`}
+                    {/* ENG-57318: the design's Kick / Ban Member titles; they name no member. */}
+                    {modalType === "ban" ? t("BAN_MEMBER_TITLE") : t("KICK_MEMBER_TITLE")}
                   </Text>
 
                   <Text
@@ -1046,9 +1059,12 @@ export const CometChatGroupMembers = (props: CometChatGroupMembersInterface) => 
                         : mergedStyle.removeModalStyle?.subTitleTextStyle
                     }
                   >
-                    {modalType === "ban"
-                      ? `${t("BAN_MEMBER_CONFIRM")}${selectedItem.getName()}?`
-                      : `${t("REMOVE_MEMBER_CONFIRM")}${selectedItem.getName()}?`}
+                    {/* ENG-57318: one whole translated sentence with a ${name} slot (as Android),
+                        not a prefix glued to the name, which ran into the Arabic word. */}
+                    {sentenceWithNames(
+                      t(modalType === "ban" ? "BAN_MEMBER_CONFIRM_MESSAGE" : "KICK_MEMBER_CONFIRM_MESSAGE"),
+                      { name: selectedItem.getName() }
+                    )}
                   </Text>
 
                   <View
@@ -1073,7 +1089,7 @@ export const CometChatGroupMembers = (props: CometChatGroupMembersInterface) => 
                             : mergedStyle.removeModalStyle?.cancelStyle?.textStyle),
                         }}
                       >
-                        {t("NO")}
+                        {t("CANCEL")}
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
@@ -1099,7 +1115,7 @@ export const CometChatGroupMembers = (props: CometChatGroupMembersInterface) => 
                             : mergedStyle.removeModalStyle?.confirmStyle?.textStyle),
                         }}
                       >
-                        {t("YES")}
+                        {modalType === "ban" ? t("BAN") : t("KICK")}
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -1111,5 +1127,6 @@ export const CometChatGroupMembers = (props: CometChatGroupMembersInterface) => 
       </Modal>
 
     </View>
+    </LayoutDirectionContext.Provider>
   );
 };

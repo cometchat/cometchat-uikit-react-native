@@ -1,5 +1,5 @@
 import "./gesture-handler";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   Platform,
   View,
@@ -26,6 +26,16 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { CometChat } from "@cometchat/chat-sdk-react-native";
 import Clipboard from "@react-native-clipboard/clipboard";
 import RootStackNavigator from "./src/navigation/RootStackNavigator";
+import {
+  AppLanguage,
+  KitDirection,
+  RtlSettingsContext,
+  getAppLanguage,
+  getKitDirection,
+  setAppLanguage,
+  setKitDirection,
+} from "./src/utils/rtlSettings";
+import { appTranslations } from "./src/utils/appTranslations";
 import { AppConstants } from "./src/utils/AppConstants";
 import { requestAndroidPermissions } from "./src/utils/helper";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -48,6 +58,25 @@ const App = (): React.ReactElement => {
   const [currentToken, setCurrentToken] = useState("");
   const [isTokenRegistered, setIsTokenRegistered] = useState(false);
   const [hasValidAppCredentials, setHasValidAppCredentials] = useState(false);
+  // The sample app's Language and Kit direction switches (RTL).
+  const [language, setLanguage] = useState<AppLanguage>('auto');
+  const [kitDirection, setKitDirectionState] = useState<KitDirection>('auto');
+  // Bumped on a kit-direction change: the setting applies to components created afterwards, so
+  // the screens are recreated (no app reload).
+  const [screensKey, setScreensKey] = useState(0);
+  const rtlSettings = useMemo(
+    () => ({
+      language,
+      kitDirection,
+      chooseLanguage: (next: AppLanguage) => setAppLanguage(next, setLanguage),
+      chooseKitDirection: (next: KitDirection) =>
+        setKitDirection(next).then(() => {
+          setKitDirectionState(next);
+          setScreensKey(k => k + 1);
+        }),
+    }),
+    [language, kitDirection],
+  );
 
   const styleConfig = useConfig(state => state?.settings?.style);
   const theme : { light:  DeepPartial<CometChatTheme>; dark: DeepPartial<CometChatTheme> } = {
@@ -96,11 +125,16 @@ const App = (): React.ReactElement => {
           appId: finalAppId,
           authKey: finalAuthKey,
           region: finalRegion,
+          // The sample app's Kit direction setting; 'auto' follows the app.
+          layoutDirection: await getKitDirection(),
           subscriptionType: CometChat.AppSettings
             .SUBSCRIPTION_TYPE_ALL_USERS as UIKitSettings["subscriptionType"],
           // Offline support is on in the sample app (see AppConstants.offlineEnabled).
           offline: AppConstants.offlineEnabled ? true : undefined,
         });
+
+        setLanguage(await getAppLanguage());
+        setKitDirectionState(await getKitDirection());
 
         // If a user is already logged in, update the state.
         const loggedInUser = CometChatUIKit.loggedInUser;
@@ -322,7 +356,11 @@ const App = (): React.ReactElement => {
       {/* Render the incoming call UI if the user is logged in and a call is received */}
       <ActiveChatProvider>
         <CometChatThemeProvider theme={theme}>
-          <CometChatI18nProvider>
+          <RtlSettingsContext.Provider value={rtlSettings}>
+          {/* 'auto' = device language. */}
+          <CometChatI18nProvider
+            selectedLanguage={language === 'auto' ? undefined : language}
+            translations={appTranslations}>
               {isLoggedIn && callReceived && incomingCall.current ? (
                 <CometChatIncomingCall
                   call={incomingCall.current}
@@ -336,11 +374,13 @@ const App = (): React.ReactElement => {
             <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
               {/* Render the main navigation stack, passing the login status as a prop */}
               <RootStackNavigator
+                key={screensKey}
                 isLoggedIn={isLoggedIn}
                 hasValidAppCredentials={hasValidAppCredentials}
               />
             </SafeAreaView>
           </CometChatI18nProvider>
+          </RtlSettingsContext.Provider>
         </CometChatThemeProvider>
       </ActiveChatProvider>
     </SafeAreaProvider>

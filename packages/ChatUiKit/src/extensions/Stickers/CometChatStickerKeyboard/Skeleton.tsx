@@ -20,7 +20,7 @@ const SkeletonBox = ({ index, boxSize, gradientColors }: any) => {
         {
           width: boxSize,
           height: boxSize,
-          marginRight: isLastInRow ? 0 : 8,
+          marginEnd: isLastInRow ? 0 : 8,
         },
       ]}
     >

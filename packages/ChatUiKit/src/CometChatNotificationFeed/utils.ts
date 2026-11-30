@@ -8,22 +8,19 @@
  * Total count invariant: no items lost or duplicated.
  */
 
+import { getCometChatTranslation, getCurrentLanguage } from "../shared/resources/CometChatLocalizeNew/LocalizationManager";
+import { LocalizedDateHelper, localizeDigits } from "../shared/helper/LocalizedDateHelper";
+
 /** Represents a single timestamp group (section) for SectionList */
 export interface TimestampGroup<T> {
   title: string;
   data: T[];
 }
 
-/** Day names for "this week" grouping */
-const DAY_NAMES = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-] as const;
+const t = getCometChatTranslation();
+
+/** The kit language as a date-formatting locale (e.g. "ar" → Arabic day and month names). */
+const dateLocale = () => LocalizedDateHelper.getFullLocaleForDateFormatting(getCurrentLanguage());
 
 /**
  * Returns the start of a given day (midnight) for comparison purposes.
@@ -50,21 +47,23 @@ const getGroupLabel = (sentAt: number, now: Date): string => {
   const diffDays = Math.floor(diffMs / (24 * 60 * 60 * 1000));
 
   if (diffDays === 0) {
-    return "Today";
+    return t("TODAY");
   }
   if (diffDays === 1) {
-    return "Yesterday";
+    return t("YESTERDAY");
   }
   // Within this week (2-6 days ago) — show day name
   if (diffDays >= 2 && diffDays <= 6) {
-    return DAY_NAMES[itemDate.getDay()];
+    return itemDate.toLocaleDateString(dateLocale(), { weekday: "long" });
   }
   // Older — show localized date
-  return itemDate.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+  return localizeDigits(
+    itemDate.toLocaleDateString(dateLocale(), {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    })
+  );
 };
 
 /**

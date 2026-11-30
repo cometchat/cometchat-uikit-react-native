@@ -10,6 +10,7 @@ import type {
   InlineStyleKey,
 } from './types';
 import RichTextEditorViewNative from './RichTextEditorViewNativeComponent';
+import { useKitRTL } from '../shared/helper/layoutDirection';
 
 // Command constants
 const COMMANDS = {
@@ -145,6 +146,7 @@ export interface RichTextEditorPropsExtended extends RichTextEditorProps {
 
 const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorPropsExtended>((props, ref) => {
   const nativeRef = useRef<React.ElementRef<typeof RichTextEditorViewNative>>(null);
+  const isRTL = useKitRTL(); // ENG-41384: the iOS editor needs the kit direction told to it.
   const [height, setHeight] = useState<number | undefined>(undefined);
   // Latest mention ranges reported by native, in plain-text coordinates. Native owns them
   // because editing shifts them; it re-reports on every content change.
@@ -386,6 +388,7 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorPropsExtended
       accessibilityLabel={props.accessibilityLabel}
       style={combinedStyle}
       placeholder={props.placeholder}
+      isRTL={isRTL}
       initialContentJson={props.initialContent ? JSON.stringify(props.initialContent) : undefined}
       editable={props.readOnly !== undefined ? !props.readOnly : true}
       maxHeight={props.maxHeight}

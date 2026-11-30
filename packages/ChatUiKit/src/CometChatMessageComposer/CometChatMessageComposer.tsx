@@ -85,6 +85,7 @@ import { getFileUploadLimits, clampToServer, acceptPickedAttachments, toastAttac
 import { partitionAttachmentsByKind, AttachmentKindGroup } from "../shared/utils/partitionAttachmentsByKind";
 import { attachmentCountLabel } from "../shared/utils/conversationUtils";
 import { CometChatComposerErrorBanner } from "../shared/views/CometChatComposerErrorBanner";
+import { LayoutDirectionContext, directionStyle, useComponentLayoutDirection } from "../shared/helper/layoutDirection";
 
 type MentionOverlap = {
   key: string;
@@ -179,6 +180,8 @@ type IntRange<F extends number, T extends number> = Exclude<Enumerate<T>, Enumer
  * Properties for the CometChat message composer component.
  */
 export interface CometChatMessageComposerInterface {
+  /** Lays this component out `"ltr"` or `"rtl"`, overriding the kit's global `layoutDirection`. Not set = inherit. */
+  layoutDirection?: "ltr" | "rtl";
   /**
    * Message composer identifier.
    *
@@ -541,6 +544,8 @@ export const CometChatMessageComposer = React.forwardRef(
       // §1 — false → legacy single-select, send-immediately attachments (no tray/fan-out).
       enableMultipleAttachments = true,
     } = props;
+    // ENG-41333: own setting → enclosing component → global; drives the root and the context.
+    const direction = useComponentLayoutDirection(props.layoutDirection);
 
     // Helper function to check if user is agentic
     const isAgenticUser = useCallback(() => {
@@ -639,6 +644,16 @@ export const CometChatMessageComposer = React.forwardRef(
     const [trayViewerVisible, setTrayViewerVisible] = React.useState(false);
     const [trayViewerIndex, setTrayViewerIndex] = React.useState(0);
     const [plainText, setPlainText] = React.useState(initialComposertext ?? "");
+    /**
+     * The raw input (no formatting) lives twice: a ref, which handlers read synchronously, and state,
+     * which renders read (send button, CometChatMessageInput's caret side). One write path keeps them
+     * equal. Only clearInputBox/clearEditPreview write one of them (the state) on their own; see the
+     * composer tests.
+     */
+    const setRawText = (value: string) => {
+      plainTextInput.current = value;
+      setPlainText(value);
+    };
     const bottomSheetRef = React.useRef<any>(null);
     const [showStopButton, setShowStopButton] = React.useState(false);
     const [isSendButtonDisabledForDelay, setIsSendButtonDisabledForDelay] = React.useState(false);
@@ -855,8 +870,7 @@ export const CometChatMessageComposer = React.forwardRef(
       sendTextMessage,
       getText: () => messageInputRef.current?.getText?.() ?? "",
       setText: (text: string) => {
-        plainTextInput.current = text;
-        setPlainText(text);
+        setRawText(text);
         messageInputRef.current?.setNativeProps?.({ text });
       },
       clear: () => messageInputRef.current?.clear?.(),
@@ -891,7 +905,7 @@ export const CometChatMessageComposer = React.forwardRef(
             <Icon name='info-fill' color={theme.color.error}></Icon>
             <Text
               style={{
-                marginLeft: 5,
+                marginStart: 5,
                 color: theme.color.error,
                 ...theme.typography.caption1.regular,
               }}
@@ -975,8 +989,7 @@ export const CometChatMessageComposer = React.forwardRef(
         // Sort edits by startIndex to apply them in order
         edits.sort((a: any, b: any) => a.startIndex - b.startIndex);
 
-        plainTextInput.current = getPlainString(editSourceText, edits) ?? "";
-        setPlainText(plainTextInput.current);
+        setRawText(getPlainString(editSourceText, edits) ?? "");
         setOriginalText(plainTextInput.current.trim());
         setHasEdited(false);
         const hashMap = new Map();
@@ -1011,7 +1024,7 @@ export const CometChatMessageComposer = React.forwardRef(
       if (messagePreview) {
         setMessagePreview(null);
         mentionMap.current = new Map();
-        plainTextInput.current = "";
+        // The edit text stays in the input and in the raw text, so Send sends what is shown, as a reply.
         setOriginalText("");
       }
 
@@ -1248,9 +1261,8 @@ export const CometChatMessageComposer = React.forwardRef(
       // Clear composer state immediately
       setSelectedAttachments([]);
       selectedAttachmentsRef.current = [];   // keep the ref exact so a pick right after send isn't gated on a stale count
-      plainTextInput.current = '';
+      setRawText('');
       inputValueRef.current = '';
-      setPlainText('');
       setInputMessage('');
       setReplyMessage(null);
 
@@ -1359,11 +1371,10 @@ export const CometChatMessageComposer = React.forwardRef(
       });
 
       setMentionsSearchData([]);
-      plainTextInput.current = "";
+      setRawText("");
 
       // Clear input and reply message immediately for better UX
       inputValueRef.current = "";
-      setPlainText("");
       setHasEdited(false);
       setInputMessage("");
       setWarningMessage("");
@@ -1994,6 +2005,8 @@ export const CometChatMessageComposer = React.forwardRef(
         if (trackingCharacter) trackingCharacters.current.push(trackingCharacter);
 
         let newFormatter = CommonUtils.clone(formatter);
+        // Only the composer's copy draws the input box; the app's instance may also draw the list.
+        newFormatter.markAsComposerInput?.();
         // A formatter with no tracking character has no suggestion list, but it still takes part in
         // the send and edit-preview lifecycle — so key it by id instead of letting an empty key
         // collapse them all into one entry. The prefix keeps it clear of tracking-character lookups.
@@ -2237,8 +2250,7 @@ export const CometChatMessageComposer = React.forwardRef(
 
           inputValueRef.current = text?.text;
           setInputMessage(text?.text);
-          plainTextInput.current = text?.text || "";
-          setPlainText(text?.text || "");
+          setRawText(text?.text || "");
         },
         ccSuggestionData(item: { id: string | number; data: Array<SuggestionItem> }) {
           if (activeCharacter.current && id === item?.id) {
@@ -2509,8 +2521,7 @@ export const CometChatMessageComposer = React.forwardRef(
 
       shiftRemainingMentionKeys(deletionMentionMap, range.start, totalShift);
 
-      plainTextInput.current = finalText;
-      setPlainText(finalText);
+      setRawText(finalText);
       onTextChange?.(finalText);
       mentionMap.current = deletionMentionMap;
 
@@ -2549,8 +2560,7 @@ export const CometChatMessageComposer = React.forwardRef(
 
       let decr = 0;
 
-      plainTextInput.current = newText;
-      setPlainText(newText);
+      setRawText(newText);
 
       const newMentionMap: Map<string, SuggestionItem> = new Map(mentionMap.current);
 
@@ -2672,7 +2682,7 @@ export const CometChatMessageComposer = React.forwardRef(
         selectionPosition.end,
         plainTextInput.current?.length
       )}`;
-      plainTextInput.current = updatedPlainTextInput;
+      setRawText(updatedPlainTextInput);
 
       let key =
         selectionPosition.start -
@@ -2819,6 +2829,7 @@ export const CometChatMessageComposer = React.forwardRef(
     };
 
     return (
+      <LayoutDirectionContext.Provider value={direction}>
       <>
         {/* {!isVisible && typeof CustomView === "function" && <CustomView />} TODOM */}
         <Modal
@@ -2843,6 +2854,7 @@ export const CometChatMessageComposer = React.forwardRef(
         >
           <View
             style={[
+              directionStyle(direction),
               Style.container,
               {
                 paddingTop: CustomViewHeader ? theme.spacing.padding.p0 : theme.spacing.padding.p2,
@@ -2936,8 +2948,8 @@ export const CometChatMessageComposer = React.forwardRef(
                     backgroundColor: theme.color.background1,
                     // radius.r2 + borderDefault + (s0_5 / 2) width — the SAME tokens the input's
                     // messageInputStyles.containerStyle uses, so the tray joins it seamlessly.
-                    borderTopRightRadius: theme.spacing.radius.r2,
-                    borderTopLeftRadius: theme.spacing.radius.r2,
+                    borderTopEndRadius: theme.spacing.radius.r2,
+                    borderTopStartRadius: theme.spacing.radius.r2,
                     paddingHorizontal: theme.spacing.padding.p1,
                     borderWidth: theme.spacing.spacing.s0_5 / 2,
                     borderColor: theme.color.borderDefault,
@@ -2979,14 +2991,14 @@ export const CometChatMessageComposer = React.forwardRef(
                     setMessagePreview(null);
                     clearEditPreview();
                     mentionMap.current = new Map();
-                    plainTextInput.current = "";
+                    setRawText("");
                     setOriginalText("");
                   }}
                   style={{
                     borderRadius: 8,
                     borderWidth: 0,
-                    borderLeftWidth: 3,
-                    borderLeftColor: theme.color.borderHighlight,
+                    borderStartWidth: 3,
+                    borderStartColor: theme.color.borderHighlight,
                     margin:theme.spacing.padding.p1,
                   }}
                 />
@@ -3003,8 +3015,8 @@ export const CometChatMessageComposer = React.forwardRef(
                   titleStyle={{ color: theme.color.textHighlight }}
                   style={{
                     borderRadius: 8,
-                    borderLeftWidth: 3,
-                    borderLeftColor: theme.color.borderHighlight,
+                    borderStartWidth: 3,
+                    borderStartColor: theme.color.borderHighlight,
                     margin:theme.spacing.padding.p1,
                   }}
                 />
@@ -3021,6 +3033,7 @@ export const CometChatMessageComposer = React.forwardRef(
             <CometChatMessageInput
               messageInputRef={messageInputRef}
               text={inputMessage as string}
+              plainText={plainText}
               placeHolderText={isAgenticUser()? t("ASK_ANYTHING") : t("ENTER_YOUR_MESSAGE_HERE")}
               style={{
                 ...mergedComposerStyle.messageInputStyles,
@@ -3029,12 +3042,12 @@ export const CometChatMessageComposer = React.forwardRef(
                   // Square the TOP for previews above (edit/reply) and the BOTTOM for the tray below,
                   // so the input joins whichever surface is attached into one continuous composer.
                   ...(messagePreview || replyMessage ? {
-                    borderTopLeftRadius: 0,
-                    borderTopRightRadius: 0,
+                    borderTopStartRadius: 0,
+                    borderTopEndRadius: 0,
                   } : {}),
                   ...(selectedAttachments.length > 0 ? {
-                    borderBottomLeftRadius: 0,
-                    borderBottomRightRadius: 0,
+                    borderBottomStartRadius: 0,
+                    borderBottomEndRadius: 0,
                     // No bottom edge either — the tray surface below closes the box, so input + tray
                     // read as one seamless container (like the single-line composer), not two pieces.
                     borderBottomWidth: 0,
@@ -3084,8 +3097,8 @@ export const CometChatMessageComposer = React.forwardRef(
               <View
                 style={{
                   backgroundColor: theme.color.background1,
-                  borderBottomRightRadius: theme.spacing.radius.r2,
-                  borderBottomLeftRadius: theme.spacing.radius.r2,
+                  borderBottomEndRadius: theme.spacing.radius.r2,
+                  borderBottomStartRadius: theme.spacing.radius.r2,
                   paddingHorizontal: theme.spacing.padding.p1,
                   borderWidth: theme.spacing.spacing.s0_5 / 2,
                   borderColor: theme.color.borderDefault,
@@ -3111,6 +3124,7 @@ export const CometChatMessageComposer = React.forwardRef(
           )
         ) : null}
       </>
+      </LayoutDirectionContext.Provider>
     );
   }
 );

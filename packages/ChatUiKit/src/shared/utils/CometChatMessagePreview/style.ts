@@ -30,7 +30,7 @@ export const Styles = (theme: CometChatTheme) => {
     previewCloseStyle: {
       position: "absolute",
       top: 5,
-      right: 5,
+      end: 5,
       width: 16,
       height: 16
     },

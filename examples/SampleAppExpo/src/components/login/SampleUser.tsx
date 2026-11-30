@@ -23,6 +23,7 @@ import {
   CometChatAvatar,
   CometChatUIKit,
   Icon,
+  useCometChatTranslation,
   useTheme,
 } from '@cometchat/chat-uikit-react-native';
 import Check from '../../assets/icons/CheckFill';
@@ -35,6 +36,7 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { useHeaderHeight } from '@react-navigation/elements';
+import { withReason } from '../../utils/withReason';
 
 type GridItem = CometChat.User | { dummy: true };
 
@@ -46,6 +48,7 @@ const LoginScreen: React.FC = () => {
   const [loadingUsers, setLoadingUsers] = useState<boolean>(true);
 
   const theme = useTheme();
+  const { t } = useCometChatTranslation();
   const mode = useColorScheme();
   const { width } = Dimensions.get('window');
   const statusBarHeight =
@@ -101,13 +104,13 @@ const LoginScreen: React.FC = () => {
     switch (error?.code) {
       case 'FAILED_TO_FETCH':
       case 'ERR_NETWORK':
-        return 'Check your internet connection and try again.';
+        return t('APP_CHECK_CONNECTION_MESSAGE');
       case 'ERR_UID_NOT_FOUND':
-        return 'No user with this UID exists in this app.';
+        return t('APP_UID_NOT_FOUND');
       case 'AUTH_ERR_INVALID_APPID':
-        return `${error.message ?? 'Invalid App ID.'} Check the App ID and region on the App Credentials screen.`;
+        return withReason(t('APP_INVALID_APP_ID'), error);
       default:
-        return error?.message ?? 'Something went wrong. Please try again.';
+        return withReason(t('SOMETHING_WRONG'), error);
     }
   };
 
@@ -124,7 +127,9 @@ const LoginScreen: React.FC = () => {
       });
     } catch (error: any) {
       console.log('Login failed with exception:', error);
-      Alert.alert('Could not log in', loginErrorMessage(error));
+      Alert.alert(t('APP_LOGIN_FAILED_TITLE'), loginErrorMessage(error), [
+        { text: t('APP_OK') },
+      ]);
     } finally {
       setIsLoading(false);
     }
@@ -249,7 +254,7 @@ const LoginScreen: React.FC = () => {
               { color: theme.color.textPrimary },
             ]}
           >
-            Log In
+            {t('LOGIN')}
           </Text>
 
           {/* Subtitle */}
@@ -260,7 +265,7 @@ const LoginScreen: React.FC = () => {
               { color: theme.color.textPrimary },
             ]}
           >
-            Choose a Sample User
+            {t('APP_CHOOSE_SAMPLE_USER')}
           </Text>
 
           {/* Sample Users Grid */}
@@ -357,7 +362,7 @@ const LoginScreen: React.FC = () => {
                 { color: theme.color.textTertiary },
               ]}
             >
-              Or
+              {t('APP_OR')}
             </Text>
             <View
               style={[
@@ -375,10 +380,10 @@ const LoginScreen: React.FC = () => {
               { color: theme.color.textPrimary },
             ]}
           >
-            Enter Your UID
+            {t('APP_ENTER_YOUR_UID')}
           </Text>
           <TextInput
-            placeholder=" Enter UID"
+            placeholder={' ' + t('APP_ENTER_UID_PLACEHOLDER')}
             placeholderTextColor={theme.color.textTertiary}
             style={[
               theme.typography.body.regular,
@@ -418,7 +423,7 @@ const LoginScreen: React.FC = () => {
                   { color: theme.color.staticWhite },
                 ]}
               >
-                Continue
+                {t('CONTINUE')}
               </Text>
             )}
           </TouchableOpacity>
@@ -430,7 +435,7 @@ const LoginScreen: React.FC = () => {
                 { color: theme.color.textSecondary },
               ]}
             >
-              Change{' '}
+              {t('APP_CHANGE')}{' '}
             </Text>
             <TouchableOpacity
               style={styles.changeCredentialsContainer}
@@ -444,7 +449,7 @@ const LoginScreen: React.FC = () => {
                   { color: theme.color.primary },
                 ]}
               >
-                App Credentials
+                {t('APP_CREDENTIALS')}
               </Text>
             </TouchableOpacity>
           </View>

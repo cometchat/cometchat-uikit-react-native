@@ -4,6 +4,8 @@ import Markdown from 'react-native-markdown-display';
 import { CometChat } from '@cometchat/chat-sdk-react-native';
 import { CometChatCardView } from '@cometchat/cards-react-native';
 import { useTheme } from '../../../theme';
+import { CODE_DIRECTION } from '../../helper/layoutDirection';
+import { useCometChatTranslation } from '../../resources/CometChatLocalizeNew';
 import { messageStream, streamingState$, IStreamData, getAIAssistantTools, stopStreamingForRunId, handleWebsocketMessage, startStreamingForRunId, streamConnection$, notifyStreamRenderComplete } from '../../services/stream-message.service';
 import { CometChatUiKitConstants } from '../../index';
 import { CometChatUIEventHandler, CometChatUIEvents } from '../../events';
@@ -18,6 +20,7 @@ const CometChatStreamMessageBubble: React.FC<CometChatStreamMessageBubbleProps> 
   message, 
   style: bubbleStyle
 }) => {
+  const { t } = useCometChatTranslation();
   const initialMessageRef = useRef<any>(message);
   const [data, setData] = useState<any>(initialMessageRef.current || null);
   const [fullMessage, setFullMessage] = useState<string>('');
@@ -259,6 +262,7 @@ const CometChatStreamMessageBubble: React.FC<CometChatStreamMessageBubbleProps> 
       padding: theme.spacing.padding.p0_5,
     },
     code_block: {
+      ...CODE_DIRECTION,
       backgroundColor: theme.color.background3,
       color: bubbleStyle?.textStyle?.color || theme.color.receiveBubbleText,
       borderRadius: theme.spacing.radius.r2,
@@ -266,6 +270,7 @@ const CometChatStreamMessageBubble: React.FC<CometChatStreamMessageBubbleProps> 
       fontFamily: 'monospace',
     },
     fence: {
+      ...CODE_DIRECTION,
       backgroundColor: theme.color.background3,
       color: bubbleStyle?.textStyle?.color || theme.color.receiveBubbleText,
       borderRadius: theme.spacing.radius.r2,
@@ -296,7 +301,7 @@ const CometChatStreamMessageBubble: React.FC<CometChatStreamMessageBubbleProps> 
       padding: 0,
     },
     th: {
-      borderRightWidth: 1,
+      borderEndWidth: 1,
       borderBottomWidth: 1,
       borderColor: theme.color.borderDefault,
       backgroundColor: theme.color.background3,
@@ -307,10 +312,10 @@ const CometChatStreamMessageBubble: React.FC<CometChatStreamMessageBubbleProps> 
       fontSize: bubbleStyle?.textStyle?.fontSize || theme.typography.body.regular.fontSize,
       margin: 0,
       borderTopWidth: 0,
-      borderLeftWidth: 0,
+      borderStartWidth: 0,
     },
     td: {
-      borderRightWidth: 1,
+      borderEndWidth: 1,
       borderBottomWidth: 1,
       borderColor: theme.color.borderDefault,
       backgroundColor: theme.color.background1,
@@ -320,7 +325,7 @@ const CometChatStreamMessageBubble: React.FC<CometChatStreamMessageBubbleProps> 
       fontSize: bubbleStyle?.textStyle?.fontSize || theme.typography.body.regular.fontSize,
       margin: 0,
       borderTopWidth: 0,
-      borderLeftWidth: 0,
+      borderStartWidth: 0,
     },
     tr: {
       borderBottomWidth: 0,
@@ -378,9 +383,9 @@ const CometChatStreamMessageBubble: React.FC<CometChatStreamMessageBubbleProps> 
       color: bubbleStyle?.textStyle?.color || theme.color.receiveBubbleText,
     },
     blockquote: {
-      borderLeftWidth: 3,
-      borderLeftColor: theme.color.borderDefault,
-      paddingLeft: theme.spacing.padding.p2,
+      borderStartWidth: 3,
+      borderStartColor: theme.color.borderDefault,
+      paddingStart: theme.spacing.padding.p2,
       color: theme.color.textSecondary,
     },
     link: {
@@ -439,9 +444,10 @@ const CometChatStreamMessageBubble: React.FC<CometChatStreamMessageBubbleProps> 
       display: 'flex',
       paddingVertical: bubbleStyle?.containerStyle?.paddingVertical || 0,
       paddingHorizontal: bubbleStyle?.containerStyle?.paddingHorizontal || 0,
-      alignItems: 'flex-start',
+      // Fill the bubble (it gets fillWidth): markdown has no natural width to shrink to.
+      alignItems: 'stretch',
       justifyContent: 'flex-start',
-      alignSelf: 'flex-start',
+      alignSelf: 'stretch',
       backgroundColor: bubbleStyle?.containerStyle?.backgroundColor || 'transparent',
       borderRadius: bubbleStyle?.containerStyle?.borderRadius || theme.spacing.radius.r3,
       maxWidth: '100%',
@@ -474,8 +480,9 @@ const CometChatStreamMessageBubble: React.FC<CometChatStreamMessageBubbleProps> 
       fontStyle: 'italic',
     },
     errorContainer: {
-      borderLeftWidth: 3,
-      borderLeftColor: theme.color.error,
+      alignSelf: 'flex-start', // its own size: the container stretches children for markdown
+      borderStartWidth: 3,
+      borderStartColor: theme.color.error,
       backgroundColor: bubbleStyle?.errorContainerStyle?.backgroundColor || theme.color.error,
       padding: bubbleStyle?.errorContainerStyle?.padding || theme.spacing.padding.p2,
       borderRadius: bubbleStyle?.errorContainerStyle?.borderRadius || theme.spacing.radius.r2,
@@ -517,7 +524,7 @@ const CometChatStreamMessageBubble: React.FC<CometChatStreamMessageBubbleProps> 
             },
           ]}
         >
-          Thinking...
+          {t('THINKING')}
         </ShimmerText>
       )}
 
@@ -557,7 +564,7 @@ const CometChatStreamMessageBubble: React.FC<CometChatStreamMessageBubbleProps> 
 
       {hasError && (
         <View style={styles.errorContainer}>
-          <Text style={styles.errorText}>No internet connection. Please check your connection and try again.</Text>
+          <Text style={styles.errorText}>{t('NO_INTERNET_CONNECTION_RETRY')}</Text>
         </View>
       )}
     </View>

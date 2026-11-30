@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import Video from "react-native-video";
 import { Icon } from "../../icons/Icon";
+import { directionStyle, useComponentLayoutDirection } from "../../helper/layoutDirection";
 
 /**
  * Props for the CometChatVideoPlayer component.
@@ -39,6 +40,8 @@ export interface CometChatVideoPlayerProps {
 
 export const CometChatVideoPlayer = (props: CometChatVideoPlayerProps) => {
   const { videoUri, isVisible, onClose, onLoad, loadingIconColor } = props;
+  // Modal content is a new native root: give it the opener's direction (ENG-41333, §4.7).
+  const direction = useComponentLayoutDirection();
   const [isPaused, setPaused] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [showCloseButton, setShowCloseButton] = useState(true);
@@ -112,7 +115,7 @@ export const CometChatVideoPlayer = (props: CometChatVideoPlayerProps) => {
       visible={isVisible}
       onRequestClose={handleClose}
     >
-      <View style={styles.modalBackground}>
+      <View style={[styles.modalBackground, directionStyle(direction)]}>
         <TouchableWithoutFeedback onPress={handleVideoTap}>
           <View style={styles.playerContainer}>
             <Video

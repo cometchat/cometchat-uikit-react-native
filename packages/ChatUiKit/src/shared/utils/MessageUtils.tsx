@@ -331,7 +331,7 @@ const getStatusInfoView = (
       />
       {receiptsVisibility && isOutgoingMessage ? (
         /* ToDoM Use Icon From Incoming/Outgoing bubble styles */
-        <View style={{ marginLeft: 2, alignItems: "center", justifyContent: "center" }}>
+        <View style={{ marginStart: 2, alignItems: "center", justifyContent: "center" }}>
           <CometChatReceipt
             receipt={messageState as MessageReceipt}
             style={{
@@ -379,8 +379,8 @@ export const MessageUtils = {
       isOutgoing && moderationStatus === "disapproved"
         ? deepMerge(baseStyle, {
             containerStyle: {
-              borderBottomLeftRadius: 0,
-              borderBottomRightRadius: 0,
+              borderBottomStartRadius: 0,
+              borderBottomEndRadius: 0,
               overflow: "hidden",
             },
           })
@@ -440,7 +440,7 @@ export const getMessagePreviewInternal = (
           name={iconName}
           size={iconSize}
           color={iconColor || theme?.color?.textSecondary}
-          containerStyle={{ marginRight: theme?.spacing?.spacing?.s0_5 }}
+          containerStyle={{ marginEnd: theme?.spacing?.spacing?.s0_5 }}
         />
       )}
       <Text
@@ -579,10 +579,10 @@ export const ModerationBottomView = ({
         {
         marginHorizontal: -bubblePadH,
         marginBottom: -bubblePadB,
-        borderTopLeftRadius: 0,
-        borderTopRightRadius: 0,
-        borderBottomLeftRadius: bubbleRadius,
-        borderBottomRightRadius: bubbleRadius,
+        borderTopStartRadius: 0,
+        borderTopEndRadius: 0,
+        borderBottomStartRadius: bubbleRadius,
+        borderBottomEndRadius: bubbleRadius,
         flexDirection: "row",
         alignItems: "center",
       },
@@ -592,7 +592,7 @@ export const ModerationBottomView = ({
       <Icon
         name="message-blocked"
         color={effective?.iconTintColor}
-        containerStyle={{ paddingLeft: 12, paddingRight: 4, alignSelf: "stretch" }}
+        containerStyle={{ paddingStart: 12, paddingEnd: 4, alignSelf: "stretch" }}
       />
       <Text
         style={[
@@ -634,10 +634,10 @@ export const MimeErrorBottomView = ({
         {
           marginHorizontal: -bubblePadH,
           marginBottom: -bubblePadB,
-          borderTopLeftRadius: 0,
-          borderTopRightRadius: 0,
-          borderBottomLeftRadius: bubbleRadius,
-          borderBottomRightRadius: bubbleRadius,
+          borderTopStartRadius: 0,
+          borderTopEndRadius: 0,
+          borderBottomStartRadius: bubbleRadius,
+          borderBottomEndRadius: bubbleRadius,
           flexDirection: "row",
           alignItems: "center",
         },
@@ -647,7 +647,7 @@ export const MimeErrorBottomView = ({
       <Icon
         name="message-blocked"
         color={effective?.iconTintColor}
-        containerStyle={{ paddingLeft: 12, paddingRight: 4, alignSelf: "stretch" }}
+        containerStyle={{ paddingStart: 12, paddingEnd: 4, alignSelf: "stretch" }}
       />
       <Text
         style={[

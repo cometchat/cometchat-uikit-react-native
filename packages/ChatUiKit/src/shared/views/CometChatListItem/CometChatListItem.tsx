@@ -19,6 +19,8 @@ import {
 } from "../CometChatStatusIndicator";
 import { Style } from "./style";
 import { DeepPartial } from "../../helper/types";
+import { TEXT_START } from "../../helper/layoutDirection";
+import { stripBidiControls } from "../../helper/textDirection";
 
 export interface CometChatListItemInterface {
   /** Forwarded to the row's root node so a caller can address a specific row. */
@@ -155,7 +157,7 @@ export const CometChatListItem = React.memo((props: CometChatListItemInterface) 
               borderColor: theme.color.borderDefault,
               backgroundColor: selected ? theme.color.primary : theme.color.background1,
               borderRadius: 5,
-              marginRight: 12,
+              marginEnd: 12,
               justifyContent: "center",
               alignItems: "center",
               zIndex: 2,
@@ -184,8 +186,8 @@ export const CometChatListItem = React.memo((props: CometChatListItemInterface) 
   const getTitleView = () => {
     if (TitleView) return TitleView;
     return (
-      <Text numberOfLines={1} ellipsizeMode='tail' style={titleStyle}>
-        {title}
+      <Text numberOfLines={1} ellipsizeMode='tail' style={[TEXT_START, titleStyle]}>
+        {stripBidiControls(title)}
       </Text>
     );
   };
@@ -280,7 +282,7 @@ export const CometChatListItem = React.memo((props: CometChatListItemInterface) 
         <View
           style={[
             Style.middleViewStyle,
-            { padding: 0, paddingLeft: 0 },
+            { padding: 0, paddingStart: 0 },
             titleSubtitleContainerStyle ?? {},
           ]}
         >

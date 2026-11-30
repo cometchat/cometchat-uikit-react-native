@@ -17,6 +17,7 @@ import { SearchStyle, getSearchStyleLight, getSearchStyleDark } from './style';
 import { deepMerge } from '../shared/helper/helperFunctions';
 import { DeepPartial } from '../shared/helper/types';
 import { getCometChatTranslation } from '../shared/resources/CometChatLocalizeNew/LocalizationManager';
+import { fileIconFontSize } from "../shared/utils/fileIconFontSize";
 import { CommonUtils } from '../shared/utils/CommonUtils';
 import { selectLinkPreview } from "../shared/utils/linkPreviewSelection";
 import { unescapeTypedMentionTokens } from "../shared/utils/mentionTokens";
@@ -26,6 +27,10 @@ import { CometChatTextFormatter } from '../shared/formatters/CometChatTextFormat
 import { applyRawFormatters } from '../shared/formatters/applyRawFormatters';
 import { ExtensionConstants } from '../extensions/ExtensionConstants';
 import { getExtensionData } from '../extensions/ExtensionModerator';
+import { LayoutDirectionContext, directionStyle, useComponentLayoutDirection, TEXT_START, useInputTextAlign } from "../shared/helper/layoutDirection";
+import { SenderLabel } from "../shared/views/SenderLabel";
+import { stripBidiControls } from "../shared/helper/textDirection";
+import { mediaCountLabel, monthHeaderLabel } from "./searchLabels";
 import { readListPage } from "../shared/offline/twoPhase";
 import { useOfflineSessionEnded } from "../shared/offline/useOfflineSessionEnded";
 import { useOfflineReconnect } from "../shared/offline/useOfflineReconnect";
@@ -333,6 +338,8 @@ function searchStateReducer(state: SearchState, action: SearchAction): SearchSta
  * Props for the CometChatSearch component
  */
 interface CometChatSearchProps {
+  /** Lays this component out `"ltr"` or `"rtl"`, overriding the kit's global `layoutDirection`. Not set = inherit. */
+  layoutDirection?: "ltr" | "rtl";
   /**
    * Callback triggered when the back button is clicked
    * Use this to handle navigation when user clicks the back button
@@ -534,8 +541,8 @@ const DocumentTypeIcon = ({ width = 48, height = 48 }: { width?: number; height?
         d='M55.6667 23.332L67 23.332L50.3333 6.66536L50.3333 17.9987C50.3333 20.9442 52.7212 23.332 55.6667 23.332Z'
         fill='#ACA0E8'
       />
-      <SvgText x={40} y={59} textAnchor='middle' fontSize={15} fontWeight='700' fill='#FFFFFF'>
-        FILE
+      <SvgText x={40} y={59} textAnchor='middle' fontSize={fileIconFontSize(t('MESSAGE_FILE').toUpperCase())} fontWeight='700' fill='#FFFFFF'>
+        {t('MESSAGE_FILE').toUpperCase()}
       </SvgText>
     </G>
   </Svg>
@@ -792,10 +799,10 @@ const ConversationItem = React.memo<ConversationItemProps>((
     >
       {renderLeadingView()}
       <View style={mergedStyles.conversationItemStyle?.contentStyle}>
-        <Text style={mergedStyles.conversationItemStyle?.titleStyle} numberOfLines={1}>
-          {conversation.getConversationWith().getName()}
+        <Text style={[TEXT_START, mergedStyles.conversationItemStyle?.titleStyle]} numberOfLines={1}>
+          {stripBidiControls(conversation.getConversationWith().getName())}
         </Text>
-        <Text style={mergedStyles.conversationItemStyle?.subtitleStyle} numberOfLines={2}>
+        <Text style={[TEXT_START, mergedStyles.conversationItemStyle?.subtitleStyle]} numberOfLines={2}>
           {formatPreviewText((conversation.getLastMessage())?.getText?.(), conversation.getLastMessage(), textFormatters)}
         </Text>
       </View>
@@ -846,13 +853,17 @@ export const CometChatSearch: React.FC<CometChatSearchProps> = ({
   audioMessageItemView,
   videoMessageItemView,
   documentMessageItemView,
-  linkMessageItemView
+  linkMessageItemView,
+  layoutDirection,
 }) => {
+  // ENG-41333: own setting → enclosing component → global; drives the root and the context.
+  const direction = useComponentLayoutDirection(layoutDirection);
   const [searchState, dispatch] = useReducer(searchStateReducer, initialState);
   const [searchValue, setSearchValue] = useState("");
   const [loggedInUser, setLoggedInUser] = useState<CometChat.User | null>(null);
 
   const theme = useTheme();
+  const inputAlign = useInputTextAlign(); // ENG-41384
   const errorHandler = useCometChatErrorHandler(onError);
   const timeoutIdRef = useRef<any | null>(null);
   const searchInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -948,7 +959,7 @@ export const CometChatSearch: React.FC<CometChatSearchProps> = ({
         <View style={[mergedStyles.searchInputContainerStyle]}>
           <TextInput
             ref={searchInputRef}
-            style={[mergedStyles.searchInputStyle]}
+            style={[inputAlign, mergedStyles.searchInputStyle]}
             value={searchValue}
             onChangeText={handleSearch}
             placeholder={searchPlaceholder}
@@ -958,7 +969,7 @@ export const CometChatSearch: React.FC<CometChatSearchProps> = ({
           <TouchableOpacity
             style={[mergedStyles.clearButtonStyle]}
             onPress={handleClearSearch}
-            accessibilityLabel="Clear search"
+            accessibilityLabel={t("CLEAR_SEARCH")}
           >
             <Icon
               name='close'
@@ -1667,19 +1678,7 @@ export const CometChatSearch: React.FC<CometChatSearchProps> = ({
     const firstName =
       atts[0]?.getName?.() || (message.getAttachment?.() as any)?.getName?.() || "";
 
-    // Title-case labels (no localization keys exist for these — t() would echo the UPPERCASE
-    // key back, which is why the counts rendered as "1 IMAGE"/"7 IMAGES").
-    const plural =
-      type === "video" ? "Videos"
-        : type === "image" ? "Images"
-        : type === "audio" ? "Audios"
-        : "Files";
-    const singular =
-      type === "video" ? "Video"
-        : type === "image" ? "Image"
-        : type === "audio" ? "Audio"
-        : "File";
-    const countLabel = `${count} ${count === 1 ? singular : plural}`;
+    const countLabel = mediaCountLabel(type, count);
 
     const hasThumbnail = type === "image" || type === "video"; // +N lives on the thumbnail
     const result = hasThumbnail
@@ -1740,7 +1739,7 @@ export const CometChatSearch: React.FC<CometChatSearchProps> = ({
   };
   const renderMessageSubtitle = (message: CometChat.BaseMessage) => {
     const sentByMe = message.getSender?.()?.getUid?.() === loggedInUser?.getUid?.();
-    const senderLabel = sentByMe ? t("YOU") || "You" : message.getSender()?.getName?.() || "";
+    const senderName = sentByMe ? t("YOU") || "You" : message.getSender()?.getName?.() || "";
     const iconName = attachmentSubtitleIcon[message.getType()];
     return (
       <View style={styles.row}>
@@ -1748,10 +1747,11 @@ export const CometChatSearch: React.FC<CometChatSearchProps> = ({
             overridden here — otherwise the short sender name sits inside a 90%-wide box, leaving a
             big gap before the icon and shoving the caption off-screen. Sender hugs its own text
             (flexGrow:0) and only ellipsizes (flexShrink:2) when a name is genuinely long. */}
-        <Text
-          style={[mergedStyles.messageItemStyle?.subtitleStyle, { width: undefined, flexGrow: 0, flexShrink: 2 }]}
-          numberOfLines={1}
-        >{`${senderLabel}: `}</Text>
+        <SenderLabel
+          name={senderName}
+          textStyle={mergedStyles.messageItemStyle?.subtitleStyle}
+          containerStyle={{ flexGrow: 0, flexShrink: 2 }}
+        />
         {iconName ? (
           <Icon
             name={iconName as any}
@@ -1763,8 +1763,9 @@ export const CometChatSearch: React.FC<CometChatSearchProps> = ({
         ) : null}
         <Text
           style={[
+            TEXT_START, // ENG-41391: flex:1 reaches the far edge; iOS would put English text there.
             mergedStyles.messageItemStyle?.subtitleStyle,
-            { marginLeft: iconName ? 4 : 0, width: undefined, flex: 1 },
+            { marginStart: iconName ? 4 : 0, width: undefined, flex: 1 },
           ]}
           numberOfLines={1}
           ellipsizeMode="tail"
@@ -1931,7 +1932,7 @@ export const CometChatSearch: React.FC<CometChatSearchProps> = ({
 
   // Helper to format date for headers
   const getDateHeaderDate = useCallback((timestamp: number) => {
-    return new Date(timestamp * 1000).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    return monthHeaderLabel(timestamp);
   }, []);
 
   /** "No results found": the app's own empty view, or the kit's. */
@@ -2133,7 +2134,7 @@ export const CometChatSearch: React.FC<CometChatSearchProps> = ({
     const renderCombinedItem = ({ item }: { item: ListItem }) => {
       switch (item.type) {
         case 'conversation-header':
-          return <Text style={mergedStyles.sectionTitleStyle}>{t("CHATS") || "Chats"}</Text>;
+          return <Text style={[TEXT_START, mergedStyles.sectionTitleStyle]}>{t("CHATS") || "Chats"}</Text>;
         
         case 'conversation':
           return (
@@ -2162,7 +2163,7 @@ export const CometChatSearch: React.FC<CometChatSearchProps> = ({
           );
         
         case 'message-header':
-          return <Text style={mergedStyles.sectionTitleStyle}>{t("MESSAGES") || "Messages"}</Text>;
+          return <Text style={[TEXT_START, mergedStyles.sectionTitleStyle]}>{t("MESSAGES") || "Messages"}</Text>;
         
         case 'message': {
           const message = item.data;
@@ -2183,7 +2184,7 @@ export const CometChatSearch: React.FC<CometChatSearchProps> = ({
                   timeStamp={sentAt * 1000}
                   customDateString={currentDateStr}
                   style={{
-                    textStyle: mergedStyles.sectionTitleStyle
+                    textStyle: { ...TEXT_START, ...mergedStyles.sectionTitleStyle }
                   }}
                 />
               );
@@ -2241,8 +2242,8 @@ export const CometChatSearch: React.FC<CometChatSearchProps> = ({
                   mergedStyles.messageItemStyle?.contentStyle,
                   (message.getType() === 'image' || message.getType() === 'video') && mergedStyles.messageItemStyle?.textContainerStyle
                 ]}>
-                  <Text style={mergedStyles.messageItemStyle?.titleStyle} numberOfLines={1}>
-                    {getMessageChatTitle(message)}
+                  <Text style={[TEXT_START, mergedStyles.messageItemStyle?.titleStyle]} numberOfLines={1}>
+                    {stripBidiControls(getMessageChatTitle(message))}
                   </Text>
                   {renderMessageSubtitle(message)}
                 </View>
@@ -2282,11 +2283,13 @@ export const CometChatSearch: React.FC<CometChatSearchProps> = ({
   };
 
   return (
-    <View style={[mergedStyles.containerStyle]}>
+    <LayoutDirectionContext.Provider value={direction}>
+    <View style={[mergedStyles.containerStyle, directionStyle(direction)]}>
       {renderHeader()}
       {renderFilters()}
       {renderResults()}
     </View>
+    </LayoutDirectionContext.Provider>
   );
 };
 
@@ -2301,7 +2304,7 @@ const styles = StyleSheet.create({
   statusBadge: {
     position: 'absolute',
     bottom: 0,
-    right: 0,
+    end: 0,
   },
   centerFill: {
     flex: 1,

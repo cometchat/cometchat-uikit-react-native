@@ -6,6 +6,10 @@ import {
   UseAudioRecorderReturn,
   AudioSegment,
 } from './types';
+import { getCometChatTranslation } from '../../resources/CometChatLocalizeNew/LocalizationManager';
+
+// Reads the current language when called, so the alert follows a language change.
+const t = getCometChatTranslation();
 
 // Create event emitter for FileManager
 const FileManagerEmitter = new NativeEventEmitter(NativeModules.FileManager);
@@ -483,15 +487,15 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
   const showPermissionAlert = useCallback(() => {
     Alert.alert(
       '',
-      'Microphone permission is required to record audio. Please enable it in settings.',
+      t('MICROPHONE_PERMISSION'),
       [
         {
           style: 'cancel',
-          text: 'Cancel',
+          text: t('CANCEL'),
         },
         {
           style: 'default',
-          text: 'Settings',
+          text: t('SETTINGS'),
           onPress: () => {
             Linking.openSettings();
           },

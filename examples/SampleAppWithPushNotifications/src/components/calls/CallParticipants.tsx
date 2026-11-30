@@ -1,4 +1,4 @@
-import { CometChatListItem, useTheme, useCometChatTranslation, localizedDateHelperInstance, useLocalizedDate, LocalizedDateHelper } from '@cometchat/chat-uikit-react-native';
+import { CometChatListItem, useTheme, useCometChatTranslation, localizedDateHelperInstance, useLocalizedDate, LocalizedDateHelper, localizeDigits } from '@cometchat/chat-uikit-react-native';
 import React, { useCallback, useMemo } from 'react';
 import { View, FlatList, Text } from 'react-native';
 import { CallDetailHelper } from './CallDetailHelper';
@@ -92,8 +92,12 @@ export const CallParticipants = (props: {
     const minutes = Math.floor(totalSeconds / 60); // Get whole minutes
     const seconds = totalSeconds % 60; // Get remaining seconds
 
-    return `${minutes} min  ${seconds} sec`;
-  }, []);
+    return localizeDigits(
+      t('APP_CALL_DURATION')
+        .replace('{minutes}', String(minutes))
+        .replace('{seconds}', String(seconds)),
+    );
+  }, [t]);
 
  
 

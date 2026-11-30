@@ -3,6 +3,8 @@ import { Text, View, Dimensions } from "react-native";
 import { useTheme } from "../../../theme";
 import { deepMerge } from "../../helper/helperFunctions";
 import { BadgeStyle } from "./styles";
+import { localizeDigits } from "../../helper/LocalizedDateHelper";
+import { useCometChatTranslation } from "../../resources/CometChatLocalizeNew/useCometChatTranslationHook";
 
 /**
  * Props for the CometChatBadge component.
@@ -30,6 +32,8 @@ export interface CometChatBadgeProps {
 export const CometChatBadge = (props: CometChatBadgeProps) => {
   const { style = {}, count = 0 } = props;
   const theme = useTheme();
+  // The context language: the provider sets the global one in an effect, a render later.
+  const { language } = useCometChatTranslation();
 
   // Merge the theme's badge style with any custom styles provided.
   const badgeStyle = useMemo(() => {
@@ -40,11 +44,11 @@ export const CometChatBadge = (props: CometChatBadgeProps) => {
   const countText: string = useMemo(() => {
     if (Number.isInteger(count)) {
       if ((count as number) === 0) return "";
-      if ((count as number) > 999) return "999+";
-      return (count as number).toString();
+      if ((count as number) > 999) return localizeDigits("999+", language);
+      return localizeDigits((count as number).toString(), language);
     }
-    return count.toString();
-  }, [count]);
+    return localizeDigits(count.toString(), language);
+  }, [count, language]);
 
   // If count is zero or an empty string, do not render the badge.
   if (countText.length === 0) return null;

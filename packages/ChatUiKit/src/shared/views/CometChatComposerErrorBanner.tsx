@@ -4,6 +4,7 @@ import { useTheme, useCompTheme } from '../../theme/hook';
 import { CometChatTheme } from '../../theme/type';
 import { deepMerge } from '../helper/helperFunctions';
 import { Icon } from '../icons/Icon';
+import { useCometChatTranslation } from '../resources/CometChatLocalizeNew';
 
 export interface CometChatComposerErrorBannerProps {
   /** Message to show; `null`/empty hides the banner. */
@@ -27,6 +28,7 @@ export interface CometChatComposerErrorBannerProps {
  */
 export function CometChatComposerErrorBanner({ message, onDismiss, style }: CometChatComposerErrorBannerProps) {
   const theme = useTheme();
+  const { t } = useCometChatTranslation();
   const compTheme = useCompTheme();
   const s = deepMerge(
     theme.composerErrorBannerStyles ?? {},
@@ -69,7 +71,7 @@ export function CometChatComposerErrorBanner({ message, onDismiss, style }: Come
         onPress={onDismiss}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         accessibilityRole="button"
-        accessibilityLabel="Dismiss"
+        accessibilityLabel={t("DISMISS")}
       >
         <Icon
           name="close"

@@ -84,7 +84,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
-        versionName "5.6.0"
+        versionName "5.7.0"
     }
     signingConfigs {
         debug {
@@ -119,4 +119,12 @@ dependencies {
     }
 
     implementation 'com.facebook.fresco:animated-gif:3.6.0' //gif android
+
+    // RN 0.87's Fabric SurfaceMountingManager keeps its view registry in androidx.collection's
+    // MutableIntObjectMap. androidx.collection 1.4.0-1.4.2 can lose entries from that map
+    // (ScatterMap corruption, b/352560465, fixed in 1.4.3), which crashed cold start with
+    // "addViewAt: failed to insert view ... into parent" on the conversations list. The graph
+    // resolves 1.4.2 without this line; collection-jvm / collection-ktx follow it (atomic group).
+    // Reproducer: https://github.com/pawicao/rn-android-view-registry-corruption
+    implementation 'androidx.collection:collection:1.4.3'
 }

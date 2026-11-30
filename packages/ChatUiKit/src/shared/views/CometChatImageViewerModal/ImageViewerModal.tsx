@@ -3,8 +3,12 @@ import { ActivityIndicator, Image, Modal, StyleSheet, TouchableOpacity, View } f
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { ReactNativeZoomableViewWithGestures } from "../../libs/ImageZoom";
 import { Icon } from "../../icons/Icon";
+import { directionStyle, useComponentLayoutDirection, useKitRTL } from "../../helper/layoutDirection";
 
 export const ImageViewerModal = ({ imageUrl, isVisible, onClose }: any) => {
+  // Modal content is a new native root: give it the opener's direction (ENG-41333, §4.7).
+  const direction = useComponentLayoutDirection();
+  const isRTL = useKitRTL();
   const [downloaded, setDownloaded] = useState(false);
   const insets = useSafeAreaInsets();
 
@@ -19,7 +23,7 @@ export const ImageViewerModal = ({ imageUrl, isVisible, onClose }: any) => {
   return (
     <Modal animationType='slide' transparent={false} visible={isVisible} onRequestClose={onClose}>
       {/* keep SafeAreaView so bottom inset is handled too */}
-      <SafeAreaView style={styles.centeredView} edges={["bottom"]}>
+      <SafeAreaView style={[styles.centeredView, directionStyle(direction)]} edges={["bottom"]}>
         <View
           style={[
             styles.header,
@@ -34,8 +38,8 @@ export const ImageViewerModal = ({ imageUrl, isVisible, onClose }: any) => {
             style={[
               styles.closeButton,
               {
-                // respect left inset (very useful on iPhone with rounded corners)
-                marginLeft: Math.max(10, insets.left + 6),
+                // Clear the rounded corner on the start side (the inset is physical, the margin logical).
+                marginStart: Math.max(10, (isRTL ? insets.right : insets.left) + 6),
               },
             ]}
             onPress={onClose}

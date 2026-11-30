@@ -113,7 +113,7 @@ export const getSearchStyleLight = (
       height: spacing.spacing.s10,
       justifyContent: "center",
       alignItems: "center",
-      marginRight: spacing.margin.m2,
+      marginEnd: spacing.margin.m2,
     },
     backButtonIconStyle: {
       tintColor: color.iconSecondary,
@@ -149,7 +149,7 @@ export const getSearchStyleLight = (
       height: spacing.spacing.s6,
       justifyContent: "center",
       alignItems: "center",
-      marginLeft: spacing.margin.m2,
+      marginStart: spacing.margin.m2,
     },
     clearButtonIconStyle: {
       tintColor: color.iconSecondary,
@@ -169,7 +169,7 @@ export const getSearchStyleLight = (
     filterButtonStyle: {
       paddingHorizontal: spacing.padding.p3,
       paddingVertical: spacing.padding.p2,
-      marginRight: spacing.margin.m2,
+      marginEnd: spacing.margin.m2,
       marginBottom: spacing.margin.m2,
       backgroundColor: color.background3,
       borderRadius: spacing.radius.r5,
@@ -269,7 +269,7 @@ export const getSearchStyleLight = (
       },
       contentStyle: {
         flex: 1,
-        marginLeft: spacing.margin.m3,
+        marginStart: spacing.margin.m3,
       },
       titleStyle: {
         ...typography.heading4.medium,
@@ -284,7 +284,7 @@ export const getSearchStyleLight = (
       trailingContainerStyle: {
         alignItems: "flex-end",
         justifyContent: "flex-start",
-        marginLeft: spacing.margin.m2,
+        marginStart: spacing.margin.m2,
         minHeight: spacing.spacing.s12,
       },
       badgeStyle: {
@@ -329,14 +329,14 @@ export const getSearchStyleLight = (
         width: '90%',
       },
       iconContainerStyle: {
-        marginRight: spacing.margin.m3,
+        marginEnd: spacing.margin.m3,
         alignItems: "center",
         justifyContent: "center",
       },
       trailingContainerStyle: {
         alignItems: "flex-end",
         justifyContent: "flex-start",
-        marginLeft: spacing.margin.m2,
+        marginStart: spacing.margin.m2,
         minHeight: spacing.spacing.s12,
       },
       previewContainerStyle: {

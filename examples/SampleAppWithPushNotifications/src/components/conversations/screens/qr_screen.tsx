@@ -15,6 +15,11 @@ import { RootStackParamList } from '../../../navigation/types';
 import { Animated, Easing } from 'react-native';
 import Flash from '../../../assets/icons/Flash';
 import sync from '../../../assets/icons/cometchat_sync_img.png';
+import {
+  localizeDigits,
+  useCometChatTranslation,
+} from '@cometchat/chat-uikit-react-native';
+import { withReason } from '../../../utils/withReason';
 
 interface ConfigData {
   data: {
@@ -32,6 +37,7 @@ const CONFIG_STORAGE_KEY = '@app_config';
 const MINIMUM_LOADING_TIME = 5000;
 
 const QRScreen: React.FC = () => {
+  const { t } = useCometChatTranslation();
   const device = useCameraDevice('back');
   const [hasPermission, setHasPermission] = useState(false);
   const [scannedCode, setScannedCode] = useState<string | null>(null);
@@ -95,8 +101,9 @@ const QRScreen: React.FC = () => {
         setHasPermission(true);
       } else {
         Alert.alert(
-          'Camera permission denied',
-          'Please enable camera permission in your settings to scan QR codes'
+          t('APP_CAMERA_PERMISSION_DENIED'),
+          t('APP_QR_CAMERA_PERMISSION_MESSAGE'),
+          [{ text: t('APP_OK') }]
         );
       }
     };
@@ -175,11 +182,11 @@ const QRScreen: React.FC = () => {
     } catch (error) {
       console.error('Error fetching data from API:', error);
       Alert.alert(
-        'Error',
-        `Failed to update configuration: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        t('ERROR'),
+        withReason(t('APP_QR_UPDATE_FAILED'), error),
         [
           {
-            text: 'OK',
+            text: t('APP_OK'),
             onPress: () => {
               setIsLoading(false);
               setScannedCode(null);
@@ -196,7 +203,7 @@ const QRScreen: React.FC = () => {
   if (!device) {
     return (
       <View style={styles.center}>
-        <Text style={styles.centerText}>Loading camera...</Text>
+        <Text style={styles.centerText}>{t('APP_QR_LOADING_CAMERA')}</Text>
       </View>
     );
   }
@@ -204,7 +211,7 @@ const QRScreen: React.FC = () => {
   if (!hasPermission) {
     return (
       <View style={styles.center}>
-        <Text style={styles.centerText}>No camera permission</Text>
+        <Text style={styles.centerText}>{t('APP_QR_NO_CAMERA_PERMISSION')}</Text>
       </View>
     );
   }
@@ -238,10 +245,8 @@ const QRScreen: React.FC = () => {
 
         {/* Title Section */}
         <View style={styles.titleSection}>
-          <Text style={styles.title}>Scan to Preview Your Chat UI</Text>
-          <Text style={styles.subtitle}>
-            Instantly load and test your configuration{'\n'}from the Visual builder.
-          </Text>
+          <Text style={styles.title}>{t('APP_QR_TITLE')}</Text>
+          <Text style={styles.subtitle}>{t('APP_QR_SUBTITLE')}</Text>
         </View>
       </View>
 
@@ -255,29 +260,27 @@ const QRScreen: React.FC = () => {
       <View style={styles.bottomOverlay}>
         {/* Instructions Section */}
         <View style={styles.instructionsSection}>
-          <Text style={styles.instructionsTitle}>How to Use:</Text>
+          <Text style={styles.instructionsTitle}>{t('APP_QR_HOW_TO_USE')}</Text>
           
           <View style={styles.stepContainer}>
-            <Text style={styles.stepNumber}>1.</Text>
-            <Text style={styles.stepText}>Go to the Visual builder & generate QR code.</Text>
+            <Text style={styles.stepNumber}>{localizeDigits('1.')}</Text>
+            <Text style={styles.stepText}>{t('APP_QR_STEP_1')}</Text>
           </View>
           
           <View style={styles.stepContainer}>
-            <Text style={styles.stepNumber}>2.</Text>
-            <Text style={styles.stepText}>Point your camera at the QR code to scan.</Text>
+            <Text style={styles.stepNumber}>{localizeDigits('2.')}</Text>
+            <Text style={styles.stepText}>{t('APP_QR_STEP_2')}</Text>
           </View>
           
           <View style={styles.stepContainer}>
-            <Text style={styles.stepNumber}>3.</Text>
-            <Text style={styles.stepText}>Preview your design live on this device instantly.</Text>
+            <Text style={styles.stepNumber}>{localizeDigits('3.')}</Text>
+            <Text style={styles.stepText}>{t('APP_QR_STEP_3')}</Text>
           </View>
 
           {/* Note Section */}
           <View style={styles.noteSection}>
-            <Text style={styles.noteTitle}>Note:</Text>
-            <Text style={styles.noteText}>
-              Make sure to save changes on the builder before scanning again to view updates.
-            </Text>
+            <Text style={styles.noteTitle}>{t('APP_QR_NOTE_TITLE')}</Text>
+            <Text style={styles.noteText}>{t('APP_QR_NOTE_TEXT')}</Text>
           </View>
         </View>
       </View>
@@ -311,7 +314,7 @@ const QRScreen: React.FC = () => {
               style={styles.syncImage}
               resizeMode="contain"
             />
-            <Text style={styles.loadingText}>Syncing with Visual Builder...</Text>
+            <Text style={styles.loadingText}>{t('APP_QR_SYNCING')}</Text>
             <View style={styles.progressBarContainer}>
               <Animated.View 
                 style={[
@@ -332,7 +335,7 @@ const QRScreen: React.FC = () => {
       {/* Scanned Code Display */}
       {scannedCode && !isLoading && (
         <View style={styles.resultBox}>
-          <Text style={styles.resultLabel}>Scanned:</Text>
+          <Text style={styles.resultLabel}>{t('APP_QR_SCANNED')}</Text>
           <Text style={styles.resultText} numberOfLines={2}>
             {scannedCode}
           </Text>

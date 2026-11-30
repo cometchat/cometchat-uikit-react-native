@@ -13,10 +13,12 @@ import {
 } from 'react-native';
 import { CometChat } from '@cometchat/chat-sdk-react-native';
 import { Icon } from '../../icons/Icon';
+import { fileSizeLabel } from '../../utils/fileSizeLabel';
+import { useCometChatTranslation } from '../../resources/CometChatLocalizeNew';
+import { directionStyle, useComponentLayoutDirection } from "../../helper/layoutDirection";
 import { useMediaOutOfReach, useOfflineMediaUri } from '../../offline/useOfflineMediaUri';
 import { mediaActionSource, notifyMediaUnavailable } from '../../offline/media';
 import { MediaOutOfReachLabel } from '../../offline/OfflineViews';
-import { useCometChatTranslation } from '../../resources/CometChatLocalizeNew';
 
 export interface CometChatAttachmentViewerProps {
   attachments: CometChat.Attachment[];
@@ -33,9 +35,9 @@ const { FileManager } = NativeModules;
 
 function formatFileSize(bytes: number): string {
   if (!(bytes > 0)) return '';   // undefined / 0 / NaN → show nothing (not "undefined B")
-  if (bytes >= 1_048_576) return `${(bytes / 1_048_576).toFixed(1)} MB`;
-  if (bytes >= 1_024) return `${(bytes / 1_024).toFixed(0)} KB`;
-  return `${bytes} B`;
+  if (bytes >= 1_048_576) return fileSizeLabel('FILE_SIZE_MB', (bytes / 1_048_576).toFixed(1));
+  if (bytes >= 1_024) return fileSizeLabel('FILE_SIZE_KB', (bytes / 1_024).toFixed(0));
+  return fileSizeLabel('FILE_SIZE_BYTES', bytes);
 }
 
 function formatSentAt(sentAt: number): string {
@@ -53,12 +55,14 @@ export const CometChatAttachmentViewer = ({
   onClose,
   visible = true,
 }: CometChatAttachmentViewerProps) => {
+  // Modal content is a new native root: give it the opener's direction (ENG-41333, §4.7).
+  const direction = useComponentLayoutDirection();
+  const { t } = useCometChatTranslation();
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [imageLoaded, setImageLoaded] = useState(false);
   const [downloadState, setDownloadState] = useState<DownloadState>('IDLE');
 
   const current = attachments[currentIndex];
-  const { t } = useCometChatTranslation();
   // Offline ON: the saved file for display, download and Share; the URL as today otherwise.
   const currentUri = useOfflineMediaUri(current);
   const outOfReachRaw = useMediaOutOfReach(current);
@@ -137,14 +141,14 @@ export const CometChatAttachmentViewer = ({
       onRequestClose={onClose}
       statusBarTranslucent
     >
-      <View style={styles.root}>
+      <View style={[styles.root, directionStyle(direction)]}>
         {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity
             onPress={onClose}
             style={styles.closeButton}
             accessibilityRole="button"
-            accessibilityLabel="Close viewer"
+            accessibilityLabel={t("CLOSE")}
           >
             <Icon name="arrow-back-fill" color="#fff" height={22} width={22} />
           </TouchableOpacity>
@@ -163,7 +167,7 @@ export const CometChatAttachmentViewer = ({
               onPress={handleShare}
               style={styles.actionButton}
               accessibilityRole="button"
-              accessibilityLabel="Share"
+              accessibilityLabel={t("SHARE")}
             >
               <Icon name="share-fill" color="#fff" height={20} width={20} />
             </TouchableOpacity>
@@ -171,7 +175,7 @@ export const CometChatAttachmentViewer = ({
               onPress={handleDownload}
               style={styles.actionButton}
               accessibilityRole="button"
-              accessibilityLabel="Download"
+              accessibilityLabel={t("DOWNLOAD")}
               disabled={downloadState === 'DOWNLOADING'}
             >
               {downloadState === 'DOWNLOADING' && (

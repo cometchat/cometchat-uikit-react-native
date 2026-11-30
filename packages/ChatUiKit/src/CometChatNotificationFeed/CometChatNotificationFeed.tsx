@@ -38,6 +38,7 @@ import { Skeleton } from "./Skeleton";
 import Header from "../shared/views/CometChatList/Header";
 import { ErrorEmptyView } from "../shared/views/ErrorEmptyView/ErrorEmptyView";
 import NotificationEmptyIcon from "../shared/icons/components/notification-empty";
+import { LayoutDirectionContext, directionStyle, useComponentLayoutDirection } from "../shared/helper/layoutDirection";
 import { readListPage } from "../shared/offline/twoPhase";
 import { useOfflineSessionEnded } from "../shared/offline/useOfflineSessionEnded";
 import { useOfflineReconnect } from "../shared/offline/useOfflineReconnect";
@@ -77,6 +78,8 @@ interface CardAction {
  * Props interface for CometChatNotificationFeed.
  */
 export interface CometChatNotificationFeedInterface {
+  /** Lays this component out `"ltr"` or `"rtl"`, overriding the kit's global `layoutDirection`. Not set = inherit. */
+  layoutDirection?: "ltr" | "rtl";
   // ─── Content Configuration ───────────────────────────────────
   /** Feed title. Default: "Notifications" */
   title?: string;
@@ -144,6 +147,8 @@ export const CometChatNotificationFeed = (props: CometChatNotificationFeedInterf
     cardThemeMode = "auto",
     cardThemeOverride,
   } = props;
+  // ENG-41333: own setting → enclosing component → global; drives the root and the context.
+  const direction = useComponentLayoutDirection(props.layoutDirection);
 
   // ─── Theme & Styles ──────────────────────────────────────────
   const theme = useTheme();
@@ -591,7 +596,7 @@ export const CometChatNotificationFeed = (props: CometChatNotificationFeedInterf
         containerStyle={mergedStyles.headerContainerStyle}
         titleStyle={mergedStyles.titleStyle}
         backButtonIconStyle={mergedStyles.backButtonIconStyle}
-        backButtonIconContainerStyle={{ paddingRight: theme.spacing.spacing.s2 }}
+        backButtonIconContainerStyle={{ paddingEnd: theme.spacing.spacing.s2 }}
         hideSearch={true}
       />
     );
@@ -602,7 +607,7 @@ export const CometChatNotificationFeed = (props: CometChatNotificationFeedInterf
     if (!showFilterChips) return null;
 
     const allChips = [
-      { id: ALL_CATEGORY_ID, label: "All", filterKey: null as string | null },
+      { id: ALL_CATEGORY_ID, label: t("ALL"), filterKey: null as string | null },
       ...categories.map((cat: any, index: number) => ({
         id: `chip_${index}_${cat.label ?? cat.id}`,
         label: cat?.label || "",
@@ -838,7 +843,8 @@ export const CometChatNotificationFeed = (props: CometChatNotificationFeedInterf
 
   // ─── Render: Loaded State ────────────────────────────────────
   return (
-    <View style={mergedStyles.containerStyle}>
+    <LayoutDirectionContext.Provider value={direction}>
+    <View style={[mergedStyles.containerStyle, directionStyle(direction)]}>
       {renderHeader()}
       {renderFilterChips()}
       {isFetchingItems ? (
@@ -871,5 +877,6 @@ export const CometChatNotificationFeed = (props: CometChatNotificationFeedInterf
       />
       )}
     </View>
+    </LayoutDirectionContext.Provider>
   );
 };

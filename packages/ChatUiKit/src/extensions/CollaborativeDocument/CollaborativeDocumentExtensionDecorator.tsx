@@ -296,7 +296,7 @@ export class CollaborativeDocumentExtensionDecorator extends DataSourceDecorator
 
     return (
       <View>
-        <Text>{"no match"}</Text>
+        <Text>{t("NOT_SUPPORTED")}</Text>
       </View>
     );
   }

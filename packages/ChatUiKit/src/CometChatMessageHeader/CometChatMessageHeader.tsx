@@ -8,6 +8,7 @@ import { GroupTypeConstants, UserStatusConstants } from "../shared/constants/UIK
 import { CometChatUIEventHandler } from "../shared/events/CometChatUIEventHandler/CometChatUIEventHandler";
 import { CometChatUIEvents } from "../shared/events/CometChatUIEvents";
 import { deepMerge } from "../shared/helper/helperFunctions";
+import { sentenceWithNames, stripBidiControls } from "../shared/helper/textDirection";
 import { Icon } from "../shared/icons/Icon";
 import { CometChatAvatar } from "../shared/views/CometChatAvatar";
 import { CometChatStatusIndicator } from "../shared/views/CometChatStatusIndicator";
@@ -27,8 +28,12 @@ import {
 } from "../shared/utils/ThreadSubscriptionHelper";
 import { useToast } from "../shared/helper/useToast";
 import { skipNextAgentAutoLoad } from "../CometChatMessageList/CometChatMessageList";
+import { pluralCountLabel } from "../shared/helper/pluralRules";
+import { LayoutDirectionContext, directionStyle, useComponentLayoutDirection, TEXT_START } from "../shared/helper/layoutDirection";
 
 export type CometChatMessageHeaderInterface = {
+  /** Lays this component out `"ltr"` or `"rtl"`, overriding the kit's global `layoutDirection`. Not set = inherit. */
+  layoutDirection?: "ltr" | "rtl";
   /**
    * Custom item view. Receives { user, group }.
    */
@@ -195,7 +200,7 @@ export const CometChatMessageHeader = (props: CometChatMessageHeaderInterface) =
   const msgTypingListenerId = "message_typing_" + Date.now() + "_" + (++__listenerIdCounter);
   const groupListenerId = "head_group_" + Date.now() + "_" + (++__listenerIdCounter);
   const theme = useTheme();
-  const { t } = useCometChatTranslation();
+  const { t, language } = useCometChatTranslation();
 
   const {
     TitleView,
@@ -226,6 +231,8 @@ export const CometChatMessageHeader = (props: CometChatMessageHeaderInterface) =
     showPinnedMessagesButton = false,
     onPinnedMessagesPress,
   } = props;
+  // ENG-41333: own setting → enclosing component → global; drives the root and the context.
+  const direction = useComponentLayoutDirection(props.layoutDirection);
 
   const [groupObj, setGroupObj] = useState(group);
   const [userObj, setUserObj] = useState<CometChat.User | undefined>(user);
@@ -458,7 +465,7 @@ export const CometChatMessageHeader = (props: CometChatMessageHeaderInterface) =
           <Text
             numberOfLines={1}
             ellipsizeMode='tail'
-            style={[messageHeaderStyles.typingIndicatorTextStyle]}
+            style={[TEXT_START, messageHeaderStyles.typingIndicatorTextStyle]}
           >
             {typingText}
           </Text>
@@ -468,7 +475,7 @@ export const CometChatMessageHeader = (props: CometChatMessageHeaderInterface) =
       if (groupObj) {
         const count = groupObj.getMembersCount?.() ?? groupObj?.["membersCount"];
         if (count != null) {
-          subtitle = `${count} ${t(count === 1 ? "MEMBER" : "MEMBERS")}`;
+          subtitle = pluralCountLabel(t, "MEMBER_COUNT", count, language);
         }
       }
 
@@ -486,7 +493,7 @@ export const CometChatMessageHeader = (props: CometChatMessageHeaderInterface) =
       }
 
       if (subtitle) {
-        return <Text style={[messageHeaderStyles.subtitleTextStyle]}>{subtitle}</Text>;
+        return <Text style={[TEXT_START, messageHeaderStyles.subtitleTextStyle]}>{subtitle}</Text>;
       }
 
       return <></>;
@@ -494,7 +501,7 @@ export const CometChatMessageHeader = (props: CometChatMessageHeaderInterface) =
       errorHandler(error);
       return <></>;
     }
-  }, [userObj, groupObj, messageHeaderStyles, usersStatusVisibility, userStatus, presenceHidden]);
+  }, [userObj, groupObj, messageHeaderStyles, usersStatusVisibility, userStatus, presenceHidden, t, language]);
 
   /**
    * Error handler to call onError with a proper CometChatException.
@@ -528,7 +535,7 @@ export const CometChatMessageHeader = (props: CometChatMessageHeaderInterface) =
       groupObj?.getGuid() === typist.getReceiverId()
     ) {
       setTypingText(
-        status === "typing" ? `${typist.getSender()?.getName()}: ${t("IS_TYPING")}` : ""
+        status === "typing" ? sentenceWithNames(`\${name}: ${t("IS_TYPING")}`, { name: typist.getSender()?.getName() ?? "" }) : ""
       );
     } else if (
       receiverTypeRef.current === CometChat.RECEIVER_TYPE.USER &&
@@ -683,11 +690,12 @@ export const CometChatMessageHeader = (props: CometChatMessageHeaderInterface) =
   const menuItems = buildMenuItems();
 
   return (
+    <LayoutDirectionContext.Provider value={direction}>
     <>
       {ItemView ? (
         ItemView({ user: userObj, group })
       ) : (
-        <View style={[messageHeaderStyles.containerStyle]}>
+        <View style={[messageHeaderStyles.containerStyle, directionStyle(direction)]}>
           {showBackButton === true && <BackButton />}
           {LeadingView ? LeadingView({ user: userObj, group }) : <AvatarWithStatusView />}
           <View style={{ flex: 1, justifyContent: "center" }}>
@@ -697,9 +705,9 @@ export const CometChatMessageHeader = (props: CometChatMessageHeaderInterface) =
               <Text
                 numberOfLines={1}
                 ellipsizeMode='tail'
-                style={[messageHeaderStyles.titleTextStyle]}
+                style={[TEXT_START, messageHeaderStyles.titleTextStyle]}
               >
-                {userObj ? userObj.getName() : groupObj ? groupObj.getName() : ""}
+                {stripBidiControls(userObj ? userObj.getName() : groupObj ? groupObj.getName() : "")}
               </Text>
             )}
             {SubtitleView ? SubtitleView({ user: userObj, group }) : <SubtitleViewFnc />}
@@ -709,7 +717,7 @@ export const CometChatMessageHeader = (props: CometChatMessageHeaderInterface) =
             flexDirection: "row",
             alignItems: "center"
           }}>
-            <View style={{ marginLeft: "auto", flexDirection: "row" }}>
+            <View style={{ marginStart: "auto", flexDirection: "row" }}>
                 {(() => {
                   const isAgenticUser = userObj?.getRole?.() === '@agentic';
                   
@@ -726,19 +734,19 @@ export const CometChatMessageHeader = (props: CometChatMessageHeaderInterface) =
                       });
                 })()}
               {showThreadSubscription && (
-                <View style={{ marginLeft: theme.spacing.padding.p4 }}>
+                <View style={{ marginStart: theme.spacing.padding.p4 }}>
                   <ThreadSubscriptionButton />
                 </View>
               )}
               {TrailingView && !isAgenticUser() && (
-                <View style={{ marginLeft: theme.spacing.padding.p4 }}>
+                <View style={{ marginStart: theme.spacing.padding.p4 }}>
                   {TrailingView({ user: userObj, group })}
                 </View>
               )}
               {menuItems.length > 0 && (
                 <TouchableOpacity
                 testID='MessageHeader.optionsMenu'
-                style={{ marginLeft: theme.spacing.padding.p2 }}
+                style={{ marginStart: theme.spacing.padding.p2 }}
                   onPress={(e) => {
                     if (e.nativeEvent) {
                       setTooltipPosition({
@@ -787,5 +795,6 @@ export const CometChatMessageHeader = (props: CometChatMessageHeaderInterface) =
           "the toast never appeared" bug. */}
       {ToastElement}
     </>
+    </LayoutDirectionContext.Provider>
   );
 };

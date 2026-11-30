@@ -20,6 +20,8 @@ import { DeepPartial } from "../../shared/helper/types";
 import { JSX } from "react";
 import { useCometChatTranslation } from "../../shared/resources/CometChatLocalizeNew";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { LayoutDirectionContext, directionStyle, useComponentLayoutDirection } from "../../shared/helper/layoutDirection";
+import { stripBidiControls } from "../../shared/helper/textDirection";
 
 const listnerID = "CALL_LISTENER_" + Date.now() + "_" + (++__listenerIdCounter);
 const CometChatCalls = CallingPackage.CometChatCalls;
@@ -30,6 +32,8 @@ const CometChatCalls = CallingPackage.CometChatCalls;
  * @interface CometChatIncomingCallInterface
  */
 export interface CometChatIncomingCallInterface {
+  /** Lays this component out `"ltr"` or `"rtl"`, overriding the kit's global `layoutDirection`. Not set = inherit. */
+  layoutDirection?: "ltr" | "rtl";
   /** The incoming call object, which can be a Call or a CustomMessage */
   call: CometChat.Call | CometChat.CustomMessage | any;
   /** Custom view for the entire call item */
@@ -84,6 +88,8 @@ export const CometChatIncomingCall = (props: CometChatIncomingCallInterface): JS
     callSettingsBuilder,
     style,
   } = props;
+  // ENG-41333: own setting → enclosing component → global; drives the root and the context.
+  const direction = useComponentLayoutDirection(props.layoutDirection);
 
   const theme = useTheme();
   const { t } = useCometChatTranslation();
@@ -255,7 +261,8 @@ export const CometChatIncomingCall = (props: CometChatIncomingCallInterface): JS
    * Render the default incoming call overlay with header and action buttons.
    */
   return (
-    <SafeAreaView style={styles.overlay}>
+    <LayoutDirectionContext.Provider value={direction}>
+    <SafeAreaView style={[styles.overlay, directionStyle(direction)]}>
       <View style={[incomingCallStyle.containerStyle, { width: "100%" }]}>
         {/* Top row: LeadingView, Title/Subtitle, TrailingView */}
         <View style={styles.topRow}>
@@ -265,7 +272,7 @@ export const CometChatIncomingCall = (props: CometChatIncomingCallInterface): JS
               TitleView(call)
             ) : (
               <Text style={incomingCallStyle.titleTextStyle}>
-                {call["sender"]?.["name"] ?? t("INCOMING_CALL")}
+                {stripBidiControls(call["sender"]?.["name"]) || t("INCOMING_CALL")}
               </Text>
             )}
 
@@ -276,7 +283,7 @@ export const CometChatIncomingCall = (props: CometChatIncomingCallInterface): JS
                 <Icon
                   name='call-fill'
                   size={16}
-                  containerStyle={{ marginTop: 4, marginRight: 4 }}
+                  containerStyle={{ marginTop: 4, marginEnd: 4 }}
                 />
                 <Text style={incomingCallStyle.subtitleTextStyle}>
                   {call?.["type"] === CallTypeConstants.audio
@@ -310,6 +317,7 @@ export const CometChatIncomingCall = (props: CometChatIncomingCallInterface): JS
         </View>
       </View>
     </SafeAreaView>
+    </LayoutDirectionContext.Provider>
   );
 };
 

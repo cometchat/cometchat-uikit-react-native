@@ -30,6 +30,7 @@ import Svg, {
 } from "react-native-svg";
 import { useTheme } from "../../theme";
 import { CometChatTheme } from "../../theme/type";
+import { useRtlMirror } from "../../shared/helper/layoutDirection";
 
 const { width: screenWidth } = Dimensions.get("window");
 
@@ -145,6 +146,8 @@ const SkeletonItemTop: React.FC<SkeletonProps> = ({ style = {} }) => {
  */
 export const Skeleton: React.FC<SkeletonProps> = ({ style = {} }) => {
   const theme = useTheme();
+  // ENG-41390: SVG shapes and the shimmer use fixed x positions; flip the whole skeleton in RTL.
+  const rtlMirror = useRtlMirror();
   const defaults = theme.callLogsStyles.skeletonStyle;
 
   /*   guaranteed speed */
@@ -177,7 +180,7 @@ export const Skeleton: React.FC<SkeletonProps> = ({ style = {} }) => {
   /*                              Render                                */
   /* ------------------------------------------------------------------ */
   return (
-    <ScrollView showsVerticalScrollIndicator={false} scrollEnabled={false}>
+    <ScrollView style={rtlMirror} showsVerticalScrollIndicator={false} scrollEnabled={false}>
       {/* Bottom layer – gradient-filled rows */}
       {Array.from({ length: 20 }).map((_, i) => (
         <SkeletonItemBottom key={`bottom-${i}`} style={style} />

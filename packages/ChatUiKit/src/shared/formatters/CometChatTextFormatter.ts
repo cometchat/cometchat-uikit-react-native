@@ -82,6 +82,17 @@ export abstract class CometChatTextFormatter {
     return this.composerId;
   };
 
+  // ENG-41314: true only on the composer's own copy of a formatter — the instance that draws the
+  // input box. Not the composer id: the app's instance carries that too and may also draw the
+  // message list. Read it from a prototype method (this = the copy), never from an arrow property,
+  // which CommonUtils.clone carries over still bound to the original instance.
+  protected composerInput = false;
+
+  /** Marks this formatter as the composer's own copy (called by the composers after cloning). */
+  markAsComposerInput() {
+    this.composerInput = true;
+  }
+
   /**
    * Gets the formatter ID.
    * @returns The formatter ID.

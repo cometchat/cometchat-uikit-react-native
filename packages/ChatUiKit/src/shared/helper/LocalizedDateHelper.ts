@@ -1,5 +1,5 @@
 import { Language } from "../resources/CometChatLocalizeNew/type";
-import { getCometChatTranslation } from "../resources/CometChatLocalizeNew/LocalizationManager";
+import { getCometChatTranslation, getCurrentLanguage } from "../resources/CometChatLocalizeNew/LocalizationManager";
 import dayjs from 'dayjs';
 import 'dayjs/locale/en';      // English
 import 'dayjs/locale/hi';      // Hindi
@@ -19,6 +19,8 @@ import 'dayjs/locale/sv';      // Swedish
 import 'dayjs/locale/lt';      // Lithuanian
 import 'dayjs/locale/hu';      // Hungarian
 import 'dayjs/locale/nl';      // Dutch
+import 'dayjs/locale/ar';      // Arabic (ENG-41314)
+import 'dayjs/locale/he';      // Hebrew (ENG-41314)
 // Import other languages as needed
 
 // Dayjs plugins
@@ -42,6 +44,7 @@ export class LocalizedDateHelper {
         callLogs: "callLogs",
         relativeMinutes: "relativeMinutes",
         conversationDate: "conversationDate",
+        monthYear: "monthYear",
     } as const;
 
     /**
@@ -96,7 +99,8 @@ export class LocalizedDateHelper {
     const twelveHourLocales = [
         'en-US', 'en-GB', 'en',
         'hi-IN', 'hi',
-        'ms-MY', 'ms'
+        'ms-MY', 'ms',
+        'ar'
     ];
 
     const { localeCode, dayJsLocale } = this.getLocaleConfig(locale);
@@ -163,6 +167,10 @@ export class LocalizedDateHelper {
             'sv': 'sv-SE',
             'lt': 'lt-LT',
             'hu': 'hu-HU',
+            // ENG-41314: bare 'ar' resolves to Western digits in current ICU and 'ar-SA' switches
+            // to the Hijri calendar; ar-EG is Gregorian with Arabic-Indic digits (٤:٥٦ م).
+            'ar': 'ar-EG',
+            'he': 'he-IL',
         };
 
         // Return the mapped region or construct a default one
@@ -211,6 +219,28 @@ export class LocalizedDateHelper {
             console.warn('Error formatting date with Intl.DateTimeFormat:', error);
             return ""
         }
+    }
+
+    /**
+     * Month and year ("November 2026", "نوفمبر ٢٠٢٦"), in the locale's own order (ja "2026年11月").
+     * It is a section title, so the first letter is capitalised (Intl gives es "noviembre de 2026").
+     */
+    private formatMonthYear(date: Date, locale: Language): string {
+        const { dateFormattingLocale, dayJsLocale } = this.getLocaleConfig(locale);
+        let label: string;
+        try {
+            label = new Intl.DateTimeFormat(dateFormattingLocale, { month: 'long', year: 'numeric' }).format(date);
+        } catch {
+            dayjs.locale(dayJsLocale);
+            label = dayjs(date).format('MMMM YYYY');
+        }
+        let first: string;
+        try {
+            first = label.charAt(0).toLocaleUpperCase(dateFormattingLocale);
+        } catch {
+            first = label.charAt(0).toUpperCase();
+        }
+        return first + label.slice(1);
     }
 
     /**
@@ -285,7 +315,10 @@ export class LocalizedDateHelper {
      * Public method to get formatted date according to pattern
      */
     getFormattedDate(timestamp: number, pattern: string, locale: Language = "en"): string {
-        const date = new Date(timestamp);
+        return localizeDigits(this.formatByPattern(new Date(timestamp), pattern, locale), locale);
+    }
+
+    private formatByPattern(date: Date, pattern: string, locale: Language): string {
 
         switch (pattern) {
             case LocalizedDateHelper.patterns.timeFormat:
@@ -301,6 +334,9 @@ export class LocalizedDateHelper {
             case LocalizedDateHelper.patterns.conversationDate:
                 return this.formatConversationDate(date, locale);
 
+            case LocalizedDateHelper.patterns.monthYear:
+                return this.formatMonthYear(date, locale);
+
             case LocalizedDateHelper.patterns.callBubble:
             case LocalizedDateHelper.patterns.callLogs: 
                 const { dayJsLocale } = this.getLocaleConfig(locale);
@@ -315,3 +351,27 @@ export class LocalizedDateHelper {
 }
 
 export const localizedDateHelperInstance = new LocalizedDateHelper();
+
+// ENG-41314 part 3: the locale's own digits (Arabic-Indic for ar, Persian for fa), read from
+// Intl so no table is kept here; null for locales that write 0-9, which leaves them untouched.
+const digitCache: Record<string, string[] | null> = {};
+function nativeDigits(locale: string): string[] | null {
+    if (!(locale in digitCache)) {
+        let digits: string[] | null = null;
+        try {
+            const nf = new Intl.NumberFormat(locale, { useGrouping: false });
+            const d = Array.from({ length: 10 }, (_, i) => nf.format(i));
+            if (d[1] !== "1") digits = d;
+        } catch {
+            // No Intl data for this locale: keep 0-9.
+        }
+        digitCache[locale] = digits;
+    }
+    return digitCache[locale];
+}
+
+/** Rewrites 0-9 in a date, time or count into the kit language's digits. */
+export function localizeDigits(text: string, language: Language = getCurrentLanguage()): string {
+    const digits = nativeDigits(LocalizedDateHelper.getFullLocaleForDateFormatting(language));
+    return digits ? text.replace(/[0-9]/g, (c) => digits[Number(c)]) : text;
+}

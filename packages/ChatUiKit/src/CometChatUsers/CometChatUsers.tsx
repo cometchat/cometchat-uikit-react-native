@@ -20,6 +20,7 @@ import { UserStyle } from "./style";
 import { CommonUtils } from "../shared/utils/CommonUtils";
 import { CometChatTooltipMenu } from "../shared/views/CometChatTooltipMenu";
 import { useCometChatTranslation } from "../shared/resources/CometChatLocalizeNew";
+import { LayoutDirectionContext, directionStyle, useComponentLayoutDirection } from "../shared/helper/layoutDirection";
 
 /**
  * Interface for the menu items (tooltip actions).
@@ -63,6 +64,8 @@ export interface CometChatUsersInterface
     | "errorStateText"
     | "hideStickyHeader"
   > {
+  /** Lays this component out `"ltr"` or `"rtl"`, overriding the kit's global `layoutDirection`. Not set = inherit. */
+  layoutDirection?: "ltr" | "rtl";
   /**
    * Callback function when a list item (user) is pressed.
    *
@@ -263,6 +266,8 @@ export const CometChatUsers = React.forwardRef<
     searchPlaceholderText = t("SEARCH"),
     ...newProps
   } = props;
+  // ENG-41333: own setting → enclosing component → global; drives the root and the context.
+  const direction = useComponentLayoutDirection(props.layoutDirection);
   const userRef = useRef<CometChatUsersActionsInterface>(null);
   const mergedStyle = useMemo(() => deepMerge(theme.userStyles, style), [theme, style]);
 
@@ -477,7 +482,8 @@ export const CometChatUsers = React.forwardRef<
   );
 
   return (
-    <View style={theme.userStyles.containerStyle}>
+    <LayoutDirectionContext.Provider value={direction}>
+    <View style={[theme.userStyles.containerStyle, directionStyle(direction)]}>
       <CometChatList
         hideHeader={hideHeader ?? hideHeader}
         searchPlaceholderText={searchPlaceholderText}
@@ -545,5 +551,6 @@ export const CometChatUsers = React.forwardRef<
         </View>
       )}
     </View>
+    </LayoutDirectionContext.Provider>
   );
 });

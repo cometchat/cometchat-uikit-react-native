@@ -4,6 +4,7 @@ import {
   CometChatAvatar,
   CometChatCallButtons,
   useCometChatTranslation,
+  pluralCountLabel,
 } from '@cometchat/chat-uikit-react-native';
 import {
   GroupTypeConstants,
@@ -25,7 +26,7 @@ export type CallLogDetailHeaderInterface = {
 
 export const CallLogDetailHeader = (props: CallLogDetailHeaderInterface) => {
   const theme = useTheme();
-  const {t}= useCometChatTranslation()
+  const { t, language } = useCometChatTranslation();
   const {user, group} = props;
 
   const [groupObj, setGroupObj] = useState(group);
@@ -108,7 +109,7 @@ export const CallLogDetailHeader = (props: CallLogDetailHeaderInterface) => {
     const statusTytle =
       receiverTypeRef.current === CometChat.RECEIVER_TYPE.GROUP &&
       (groupObj?.['membersCount'] || groupObj?.['membersCount'] === 0)
-        ? `${groupObj['membersCount']} ${t('MEMBERS')}`
+        ? pluralCountLabel(t, 'MEMBER_COUNT', groupObj['membersCount'], language)
         : receiverTypeRef.current === CometChat.RECEIVER_TYPE.USER
           ? userStatus === UserStatusConstants.online
             ? t('ONLINE')

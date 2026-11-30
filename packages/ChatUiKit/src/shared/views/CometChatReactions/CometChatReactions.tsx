@@ -5,6 +5,8 @@ import { CometChat } from "@cometchat/chat-sdk-react-native";
 import { MessageBubbleAlignmentType } from "../../base/Types";
 import { CometChatTheme } from "../../../theme/type";
 import { DeepPartial } from "../../helper/types";
+import { localizeDigits } from "../../helper/LocalizedDateHelper";
+import { useCometChatTranslation } from "../../resources/CometChatLocalizeNew/useCometChatTranslationHook";
 
 /**
  * Props for rendering reactions on a message bubble.
@@ -51,6 +53,8 @@ export interface CometChatReactionsInterface {
 const CometChatReactions = (props: CometChatReactionsInterface) => {
   const { messageObject, style, onReactionPress, onReactionLongPress, alignment, maxContentWidth } =
     props;
+  // The context language: the provider sets the global one in an effect, a render later.
+  const { language } = useCometChatTranslation();
 
   const [reactionList, setReactionList] = React.useState<(JSX.Element | null)[]>([]);
   const reactionRef = React.useRef<CometChat.ReactionCount[]>([]);
@@ -86,7 +90,7 @@ const CometChatReactions = (props: CometChatReactionsInterface) => {
               : style?.emojiStyle?.emojiCountTextStyle
           }
         >
-          {count}
+          {localizeDigits(String(count), language)}
         </Text>
       </TouchableOpacity>
     ) : null;
@@ -167,7 +171,7 @@ const CometChatReactions = (props: CometChatReactionsInterface) => {
         setReactionList(messageReactions);
       } else setReactionList(messageReactions);
     }
-  }, [messageObject, maxContentWidth]);
+  }, [messageObject, maxContentWidth, language]);
 
   return reactionList.length ? (
     <View

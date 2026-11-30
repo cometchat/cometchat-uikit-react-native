@@ -13,6 +13,7 @@ import { DefaultLinkPreview } from "./resources";
 import { useTheme } from "../../theme";
 import { CometChatTheme } from "../../theme/type";
 import { useCometChatTranslation } from "../../shared/resources/CometChatLocalizeNew";
+import { ownLanguageTextStyle } from "../../shared/helper/textDirection";
 
 /**
  * Props for the LinkPreviewBubble component.
@@ -109,9 +110,13 @@ export const LinkPreviewBubble = (props: LinkPreviewBubbleInterface) => {
       if (onPress) {
         onPress();
       } else {
-        const opened: unknown = await Linking.openURL(link);
-        if (!opened) {
-          Alert.alert(t("SOMETHING_WRONG"));
+        // openURL resolves true or rejects when the link cannot open; it never resolves false.
+        try {
+          await Linking.openURL(link);
+        } catch {
+          // Our own translated button (ENG-57297): with none, Android shows a hard-coded English
+          // 'OK' and iOS shows UIKit's OK in the phone's language, not the kit's.
+          Alert.alert(t("SOMETHING_WRONG"), undefined, [{ text: t("OK") }]);
         }
       }
     }
@@ -186,7 +191,7 @@ export const LinkPreviewBubble = (props: LinkPreviewBubbleInterface) => {
         <View style={style?.bodyStyle?.containerStyle}>
           <View style={{ flexDirection: "row" }}>
             <View style={style?.bodyStyle?.titleContainerStyle}>
-              <Text style={style?.bodyStyle?.titleStyle} ellipsizeMode='tail'>
+              <Text style={[ownLanguageTextStyle(title), style?.bodyStyle?.titleStyle]} ellipsizeMode='tail'>
                 {title}
               </Text>
             </View>
@@ -204,10 +209,10 @@ export const LinkPreviewBubble = (props: LinkPreviewBubbleInterface) => {
             )}
           </View>
           <View style={style?.bodyStyle?.subtitleContainerStyle}>
-            <Text style={style?.bodyStyle?.subtitleTitle} numberOfLines={2} ellipsizeMode='tail'>
+            <Text style={[ownLanguageTextStyle(description), style?.bodyStyle?.subtitleTitle]} numberOfLines={2} ellipsizeMode='tail'>
               {description}
             </Text>
-            <Text style={style?.bodyStyle?.subtitleTitle} numberOfLines={2} ellipsizeMode='tail'>
+            <Text style={[ownLanguageTextStyle(link), style?.bodyStyle?.subtitleTitle]} numberOfLines={2} ellipsizeMode='tail'>
               {link}
             </Text>
           </View>

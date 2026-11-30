@@ -14,6 +14,9 @@ import { getInlineAudioRecorderStyle } from './style';
 import {
   CometChatInlineAudioRecorderProps,
 } from './types';
+import { PLAYER_DIRECTION } from "../../helper/layoutDirection";
+import { localizeDigits } from "../../helper/LocalizedDateHelper";
+import { useCometChatTranslation } from "../../resources/CometChatLocalizeNew/useCometChatTranslationHook";
 
 /**
  * Formats duration in milliseconds to MM:SS format.
@@ -62,6 +65,8 @@ export const CometChatInlineAudioRecorder: React.FC<CometChatInlineAudioRecorder
   playIcon,
 }) => {
   const theme = useTheme();
+  // The context language: the provider sets the global one in an effect, a render later.
+  const { language } = useCometChatTranslation();
   const recorder = useAudioRecorder();
   
   // Animation value for the pulsing recording indicator
@@ -444,28 +449,38 @@ export const CometChatInlineAudioRecorder: React.FC<CometChatInlineAudioRecorder
         />
       </TouchableOpacity>
 
-      {/* Record/Play Button */}
-      {renderRecordPlayButton()}
+      {/* ENG-41316: the player part (play, waveform, time) stays left to right in RTL; the strip
+          around it (delete, pause/mic, send) follows the layout (design: Media Recorder, RTL). */}
+      <View
+        style={[
+          styles.player,
+          { gap: (mergedStyle.containerStyle as { gap?: number } | undefined)?.gap ?? 12 },
+          PLAYER_DIRECTION,
+        ]}
+      >
+        {/* Record/Play Button */}
+        {renderRecordPlayButton()}
 
-      {/* Waveform Visualizer */}
-      <View style={styles.waveformContainer}>
-        <AudioWaveformVisualizer
-          isAnimating={recorder.isRecording}
-          isPlaying={recorder.isPlaying}
-          playbackProgress={playbackProgress}
-          amplitudes={recorder.amplitudes}
-          onSeek={handleSeek}
-          onSeekStart={handleSeekStart}
-          onSeekEnd={handleSeekEnd}
-          allowSeeking={allowSeeking}
-          style={mergedStyle.waveformStyle}
-        />
+        {/* Waveform Visualizer */}
+        <View style={styles.waveformContainer}>
+          <AudioWaveformVisualizer
+            isAnimating={recorder.isRecording}
+            isPlaying={recorder.isPlaying}
+            playbackProgress={playbackProgress}
+            amplitudes={recorder.amplitudes}
+            onSeek={handleSeek}
+            onSeekStart={handleSeekStart}
+            onSeekEnd={handleSeekEnd}
+            allowSeeking={allowSeeking}
+            style={mergedStyle.waveformStyle}
+          />
+        </View>
+
+        {/* Duration Display */}
+        <Text style={[styles.duration, mergedStyle.durationTextStyle]}>
+          {localizeDigits(displayDuration, language)}
+        </Text>
       </View>
-
-      {/* Duration Display */}
-      <Text style={[styles.duration, mergedStyle.durationTextStyle]}>
-        {displayDuration}
-      </Text>
 
       {/* Pause/Mic Button */}
       {renderPauseMicButton()}
@@ -516,6 +531,11 @@ const styles = StyleSheet.create({
   },
   waveformContainer: {
     flex: 1,
+  },
+  player: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   duration: {
     // Gap handles spacing between elements

@@ -79,7 +79,7 @@ export const getUserListStyleLight = (
     onlineStatusColor: color.success,
     titleViewStyle: {
       paddingVertical: spacing.spacing.s3,
-      paddingLeft: spacing.spacing.s3,
+      paddingStart: spacing.spacing.s3,
       margin: spacing.spacing.s0,
     },
     titleStyle: {

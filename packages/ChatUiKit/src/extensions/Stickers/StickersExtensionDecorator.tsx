@@ -240,8 +240,8 @@ const StickerButton = ({ user, group, id, stickerIconStyle, stickerIcon, replyTo
       key={"sticker"}
       onPress={togglePanel}
       style={{ justifyContent: "center", alignItems: "center", padding: 10 }}
-      accessibilityLabel='Sticker Button'
-      accessibilityHint='Opens the sticker panel'
+      accessibilityLabel={t('STICKER')}
+      accessibilityHint={t('OPEN_STICKER_PANEL')}
     >
       <Icon
         name='sticker-fill'

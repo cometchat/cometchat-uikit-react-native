@@ -1,7 +1,6 @@
 import { JSX, useMemo } from "react";
 import {
   ColorValue,
-  Dimensions,
   ImageSourcePropType,
   ImageStyle,
   Modal,
@@ -10,13 +9,14 @@ import {
   TextStyle,
   TouchableOpacity,
   TouchableWithoutFeedback,
+  useWindowDimensions,
   View,
   ViewStyle,
 } from "react-native";
 import { useTheme } from "../../../theme";
 import { Icon } from "../../icons/Icon";
-
-const { width: screenWidth, height: screenHeight } = Dimensions.get("window");
+import { tooltipPosition } from "./tooltipPosition";
+import { directionStyle, useComponentLayoutDirection, useKitRTL } from "../../helper/layoutDirection";
 
 /**
  * Interface for the menu items (tooltip actions).
@@ -72,29 +72,16 @@ type CometChatTooltipMenuProps = {
 export const CometChatTooltipMenu = (props: CometChatTooltipMenuProps) => {
   const { visible = false, onDismiss = () => null, onClose = () => null, event, menuItems } = props;
   const theme = useTheme();
+  // The live window size: it changes on rotation, split screen and foldables.
+  const { width, height } = useWindowDimensions();
+  const isRTL = useKitRTL();
+  // Modal content is a new native root: give it the opener's direction (§4.7).
+  const direction = useComponentLayoutDirection();
 
-  const position = useMemo(() => {
-    let x = event.nativeEvent.pageX;
-    let y = event.nativeEvent.pageY;
-    const position: {
-      left?: number;
-      right?: number;
-      top?: number;
-      bottom?: number;
-    } = {};
-    if (x <= screenWidth / 3) {
-      position.left = x + 10;
-    } else {
-      position.right = 12;
-    }
-
-    if (y <= screenHeight / 2) {
-      position.top = y + 20;
-    } else if (y >= screenHeight / 2) {
-      position.bottom = Math.max(screenHeight - y + 10, 40);
-    }
-    return position;
-  }, [event]);
+  const position = useMemo(
+    () => tooltipPosition(event.nativeEvent.pageX, event.nativeEvent.pageY, width, height, isRTL),
+    [event, width, height, isRTL]
+  );
 
   return (
     <Modal
@@ -106,7 +93,7 @@ export const CometChatTooltipMenu = (props: CometChatTooltipMenuProps) => {
       animationType='none'
     >
       <TouchableWithoutFeedback onPress={onClose}>
-        <View style={tooltipStyles.overlay}>
+        <View style={[tooltipStyles.overlay, directionStyle(direction)]}>
           <View
             style={[
               tooltipStyles.menu,
@@ -140,14 +127,14 @@ export const CometChatTooltipMenu = (props: CometChatTooltipMenuProps) => {
                     },
                     i === 0
                       ? {
-                          borderTopLeftRadius: theme.spacing.radius.r2,
-                          borderTopRightRadius: theme.spacing.radius.r2,
+                          borderTopStartRadius: theme.spacing.radius.r2,
+                          borderTopEndRadius: theme.spacing.radius.r2,
                         }
                       : {},
                     i === menuItems.length - 1
                       ? {
-                          borderBottomLeftRadius: theme.spacing.radius.r2,
-                          borderBottomRightRadius: theme.spacing.radius.r2,
+                          borderBottomStartRadius: theme.spacing.radius.r2,
+                          borderBottomEndRadius: theme.spacing.radius.r2,
                         }
                       : {},
                   ]}
@@ -162,6 +149,9 @@ export const CometChatTooltipMenu = (props: CometChatTooltipMenuProps) => {
                   />
                   <Text
                     style={{
+                      // Shrinks inside the menu's maxWidth, so a long label wraps instead of
+                      // overflowing the menu.
+                      flexShrink: 1,
                       color: theme.color.textPrimary,
                       ...theme.typography.heading4.regular,
                       ...item?.textStyle,

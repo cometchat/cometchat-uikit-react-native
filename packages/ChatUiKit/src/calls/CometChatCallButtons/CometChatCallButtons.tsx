@@ -27,6 +27,7 @@ import { CallingPackage } from "../CallingPackage";
 import { isQuietRejection } from "../../shared/offline/send";
 import { isOfflineOn, sdkConnected } from "../../shared/offline/gate";
 import { JSX } from "react";
+import { LayoutDirectionContext, directionStyle, useComponentLayoutDirection } from "../../shared/helper/layoutDirection";
 
 const CometChatCalls = CallingPackage.CometChatCalls;
 
@@ -38,6 +39,8 @@ const listenerId = "callEventListener_" + Date.now() + "_" + (++__listenerIdCoun
  * @interface CometChatCallButtonsInterface
  */
 export interface CometChatCallButtonsInterface {
+  /** Lays this component out `"ltr"` or `"rtl"`, overriding the kit's global `layoutDirection`. Not set = inherit. */
+  layoutDirection?: "ltr" | "rtl";
   /**
    * CometChat.User object.
    */
@@ -103,6 +106,8 @@ export const CometChatCallButtons = (props: CometChatCallButtonsInterface): JSX.
     outgoingCallConfiguration,
     style = {},
   } = props;
+  // ENG-41333: own setting → enclosing component → global; drives the root and the context.
+  const direction = useComponentLayoutDirection(props.layoutDirection);
 
   const theme = useTheme();
   const compTheme = useCompTheme();
@@ -315,7 +320,8 @@ export const CometChatCallButtons = (props: CometChatCallButtonsInterface): JSX.
   }, []);
 
   return (
-    <View style={callButtonStyles.containerStyle as ViewStyle}>
+    <LayoutDirectionContext.Provider value={direction}>
+    <View style={[callButtonStyles.containerStyle as ViewStyle, directionStyle(direction)]}>
       {!hideVoiceCallButton && (
         <TouchableOpacity onPress={() => makeVoiceCall()}>
           <Icon
@@ -370,5 +376,6 @@ export const CometChatCallButtons = (props: CometChatCallButtonsInterface): JSX.
         />
       )}
     </View>
+    </LayoutDirectionContext.Provider>
   );
 };

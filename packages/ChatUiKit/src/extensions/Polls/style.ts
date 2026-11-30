@@ -67,7 +67,7 @@ export const getPollBubbleStyleLight = (
         color: color.receiveBubbleText,
         flex: 1,
         maxWidth: "80%",
-        marginRight: 10,
+        marginEnd: 10,
         //alignSelf: 'flex-end'
       },
       voteCountTextStyle: {
@@ -96,7 +96,7 @@ export const getPollBubbleStyleLight = (
       },
       activeProgressBarTint: color.iconHighlight,
       dateReceiptContainerStyle: {
-        paddingRight: spacing.padding.p0,
+        paddingEnd: spacing.padding.p0,
       },
       voteravatarStyle: {
         containerStyle: {
@@ -139,7 +139,7 @@ export const getPollBubbleStyleLight = (
         color: color.sendBubbleText,
         flex: 1,
         maxWidth: "80%",
-        marginRight: 10
+        marginEnd: 10
       },
       voteCountTextStyle: {
         ...typography.body.regular,
@@ -167,7 +167,7 @@ export const getPollBubbleStyleLight = (
         marginBottom: spacing.margin.m0,
       },
       dateReceiptContainerStyle: {
-        paddingRight: spacing.padding.p0,
+        paddingEnd: spacing.padding.p0,
       },
       voteravatarStyle: {
         containerStyle: {

@@ -1275,7 +1275,7 @@ PODS:
     - Yoga
   - react-native-background-timer (2.4.1):
     - React-Core
-  - react-native-cometchat-ui-kit (5.6.0):
+  - react-native-cometchat-ui-kit (5.7.0):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -1288,8 +1288,8 @@ PODS:
     - React-graphics
     - React-ImageManager
     - React-jsi
-    - react-native-cometchat-ui-kit/Video (= 5.6.0)
-    - react-native-cometchat-ui-kit/VideoCaching (= 5.6.0)
+    - react-native-cometchat-ui-kit/Video (= 5.7.0)
+    - react-native-cometchat-ui-kit/VideoCaching (= 5.7.0)
     - React-NativeModulesApple
     - React-RCTFabric
     - React-renderercss
@@ -1299,7 +1299,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - react-native-cometchat-ui-kit/Video (5.6.0):
+  - react-native-cometchat-ui-kit/Video (5.7.0):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -1321,7 +1321,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - react-native-cometchat-ui-kit/VideoCaching (5.6.0):
+  - react-native-cometchat-ui-kit/VideoCaching (5.7.0):
     - DVAssetLoaderDelegate (~> 0.3.1)
     - hermes-engine
     - RCTRequired
@@ -2442,7 +2442,7 @@ SPEC CHECKSUMS:
   React-microtasksnativemodule: 04833b425e5e7381ef5ab1b15be3f74c05632448
   React-mutationobservernativemodule: eac010f6dcd8fa461aa3d75db3a8f2ec6bcb8fbd
   react-native-background-timer: 4638ae3bee00320753647900b21260b10587b6f7
-  react-native-cometchat-ui-kit: 677f045fc40e64aac193e987cd2cfb9ad6dfc320
+  react-native-cometchat-ui-kit: 5c46cbbe2526a8d41e797150c40e89b46c487896
   react-native-netinfo: 76dc2fda1e28f3b28422f9bb323f0a30910ca093
   react-native-safe-area-context: ffc410c82563bbd543724530896a52bce3a3cbd8
   react-native-video: 7ffb77da9c3c67f1aceec7126e9b277601a075fd

@@ -23,6 +23,8 @@ import { useCometChatTranslation } from "../shared/resources/CometChatLocalizeNe
 import { ExtensionConstants } from "../extensions";
 import { getExtensionData } from "../shared/helper/functions";
 import { urlPattern } from "../shared/constants/UIKitConstants";
+import { pluralCountLabel } from "../shared/helper/pluralRules";
+import { LayoutDirectionContext, directionStyle, useComponentLayoutDirection } from "../shared/helper/layoutDirection";
 import { OfflineHub } from "../shared/offline/OfflineHub";
 import { createThreadReplyTracker } from "../shared/offline/threadReplies";
 
@@ -37,6 +39,8 @@ const uiEventId = "ccUiEvent" + Date.now() + "_" + (++__listenerIdCounter);
  * @interface CometChatThreadHeaderInterface
  */
 export interface CometChatThreadHeaderInterface {
+  /** Lays this component out `"ltr"` or `"rtl"`, overriding the kit's global `layoutDirection`. Not set = inherit. */
+  layoutDirection?: "ltr" | "rtl";
   /**
    * The parent message for the thread. It is a CometChat BaseMessage object.
    *
@@ -129,6 +133,8 @@ export const CometChatThreadHeader = (props: CometChatThreadHeaderInterface): JS
     avatarVisibility = true,
     TrailingView,
   } = props;
+  // ENG-41333: own setting → enclosing component → global; drives the root and the context.
+  const direction = useComponentLayoutDirection(props.layoutDirection);
   const [message, setMessage] = useState<CometChat.BaseMessage>(parentMessage);
   const [replyCount, setReplyCount] = useState<number>(parentMessage.getReplyCount() || 0);
   // Offline (ON path) reply-count adjustments (README §3.9); inert with offline off.
@@ -144,7 +150,7 @@ export const CometChatThreadHeader = (props: CometChatThreadHeaderInterface): JS
   );
 
   const theme = useTheme();
-  const { t } = useCometChatTranslation();
+  const { t, language } = useCometChatTranslation();
   const style = useMemo(() => deepMerge(theme.threadHeaderStyles, props.style ?? {}), [theme, props.style]);
 
   /**
@@ -290,7 +296,8 @@ export const CometChatThreadHeader = (props: CometChatThreadHeaderInterface): JS
   }, [message]);
 
   return (
-    <View style={[style?.containerStyle]}>
+    <LayoutDirectionContext.Provider value={direction}>
+    <View style={[style?.containerStyle, directionStyle(direction)]}>
       <ScrollView style={style?.messageBubbleContainerStyle}>
         <View pointerEvents={hasUrl ? 'auto' : 'none'}>
           {MessageUtils.getMessageView({
@@ -317,16 +324,13 @@ export const CometChatThreadHeader = (props: CometChatThreadHeaderInterface): JS
       {replyCountBarVisibility && (
         <View style={[style?.replyCountBarStyle, staticStyles.replyCountBarRow]}>
           <Text style={style?.replyCountTextStyle}>
-            {replyCountVisibility
-              ? replyCount.toString() +
-                " " +
-                (replyCount == 1 ? t("REPLY") : t("REPLIES"))
-              : ""}
+            {replyCountVisibility ? pluralCountLabel(t, "REPLY_COUNT", replyCount, language) : ""}
           </Text>
           {TrailingView && <TrailingView parentMessage={message} />}
         </View>
       )}
     </View>
+    </LayoutDirectionContext.Provider>
   );
 };
 

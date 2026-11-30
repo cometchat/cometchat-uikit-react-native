@@ -84,12 +84,15 @@ import { conversationRowTestID } from "../shared/offline/stateContract";
 import { onRemotePinEvent } from "../shared/offline/conversationPins";
 import { OfflineNoticeView, useOfflineNotice } from "../shared/offline/OfflineViews";
 import { deepMerge } from "../shared/helper/helperFunctions";
+import { sentenceWithNames, stripBidiControls } from "../shared/helper/textDirection";
+import { SenderLabel } from "../shared/views/SenderLabel";
 import Delete from "../shared/icons/components/delete";
 import { DeepPartial } from "../shared/helper/types";
 import { CometChatTheme } from "../theme/type";
 import { MenuItemInterface } from "../shared/views/CometChatTooltipMenu/CometChatTooltipMenu";
 import { JSX } from "react";
 import { useCometChatTranslation } from "../shared/resources/CometChatLocalizeNew";
+import { LayoutDirectionContext, directionStyle, useComponentLayoutDirection, TEXT_START } from "../shared/helper/layoutDirection";
 
 let __listenerIdCounter = 0;
 
@@ -107,6 +110,8 @@ const conversationRichTextFormatter = new CometChatRichTextFormatter();
  * Interface defining props for the CometChatConversations component.
  */
 export interface ConversationInterface {
+  /** Lays this component out `"ltr"` or `"rtl"`, overriding the kit's global `layoutDirection`. Not set = inherit. */
+  layoutDirection?: "ltr" | "rtl";
   /**
    * Hide the submit (selection) button.
    */
@@ -340,6 +345,8 @@ export const CometChatConversations = (props: ConversationInterface) => {
     searchText = "",
     SearchView,
   } = props;
+  // ENG-41333: own setting → enclosing component → global; drives the root and the context.
+  const direction = useComponentLayoutDirection(props.layoutDirection);
 
   // Reference for accessing CometChatList methods
   const conversationListRef = React.useRef<CometChatListActionsInterface>(null);
@@ -682,7 +689,7 @@ export const CometChatConversations = (props: ConversationInterface) => {
       if (isTyping && !newConversation?.["lastMessage"]?.["typing"]) {
         newConversation["lastMessage"]["typing"] =
           args[0]?.receiverType === "group"
-            ? `${args[0].sender.name} ${t("IS_TYPING")}`
+            ? sentenceWithNames(`\${name} ${t("IS_TYPING")}`, { name: args[0].sender.name })
             : t("IS_TYPING");
       } else {
         delete newConversation["lastMessage"]["typing"];
@@ -876,7 +883,9 @@ export const CometChatConversations = (props: ConversationInterface) => {
     if (message.hasOwnProperty("deletedAt")) return;
 
     if (shouldMarkAsDelivered(message)) {
-      CometChat.markAsDelivered(message);
+      CometChat.markAsDelivered(message).catch((error: any) => {
+        console.log("Error marking message as delivered", error);
+      });
       playNotificationSound();
     }
   };
@@ -1190,7 +1199,7 @@ export const CometChatConversations = (props: ConversationInterface) => {
       messageText = (
         <View style={conversationPreviewStyles.blockquoteRow}>
           <View style={[conversationPreviewStyles.blockquoteBar, { backgroundColor: theme?.color?.primary as string }]} />
-          <Text numberOfLines={1} ellipsizeMode='tail' style={[mergedStyles.itemStyle.subtitleStyle, conversationPreviewStyles.blockquoteText]}>
+          <Text numberOfLines={1} ellipsizeMode='tail' style={[TEXT_START, mergedStyles.itemStyle.subtitleStyle, conversationPreviewStyles.blockquoteText]}>
             {messageText}
           </Text>
         </View>
@@ -1198,7 +1207,7 @@ export const CometChatConversations = (props: ConversationInterface) => {
     } else if (blockType === 'list') {
       messageText = (
         <Text
-          style={[mergedStyles.itemStyle.subtitleStyle, { flexShrink: 2 }]}
+          style={[TEXT_START, mergedStyles.itemStyle.subtitleStyle, { flexShrink: 2 }]}
           numberOfLines={1}
           ellipsizeMode='tail'
         >
@@ -1208,7 +1217,7 @@ export const CometChatConversations = (props: ConversationInterface) => {
     } else if (messageText && typeof messageText === 'string') {
       messageText = (
         <Text
-          style={[mergedStyles.itemStyle.subtitleStyle, { flexShrink: 2 }]}
+          style={[TEXT_START, mergedStyles.itemStyle.subtitleStyle, { flexShrink: 2 }]}
           numberOfLines={1}
           ellipsizeMode='tail'
         >
@@ -1219,7 +1228,7 @@ export const CometChatConversations = (props: ConversationInterface) => {
       // JSX element from rich text formatter — wrap with truncation
       messageText = (
         <Text
-          style={[mergedStyles.itemStyle.subtitleStyle, { flexShrink: 2 }]}
+          style={[TEXT_START, mergedStyles.itemStyle.subtitleStyle, { flexShrink: 2 }]}
           numberOfLines={1}
           ellipsizeMode='tail'
         >
@@ -1228,28 +1237,23 @@ export const CometChatConversations = (props: ConversationInterface) => {
       );
     }
 
-    let groupText = "";
+    let groupSender = "";
     if (!(lastMessage instanceof CometChat.Action)) {
       if (lastMessage.getReceiverType() == ReceiverTypeConstants.group) {
-        if (lastMessage.getSender().getUid() == loggedInUserId) {
-          groupText = t("YOU") + ": ";
-        } else {
-          groupText = lastMessage.getSender().getName() + ": ";
-        }
+        groupSender =
+          lastMessage.getSender().getUid() == loggedInUserId
+            ? t("YOU")
+            : lastMessage.getSender().getName();
       }
     }
 
     return (
       <>
-        {groupText && (
-          <Text
-            style={[mergedStyles.itemStyle.subtitleStyle, conversationPreviewStyles.subtitleClamp]}
-            numberOfLines={1}
-            ellipsizeMode='tail'
-          >
-            {groupText}
-          </Text>
-        )}
+        <SenderLabel
+          name={groupSender}
+          textStyle={mergedStyles.itemStyle.subtitleStyle}
+          containerStyle={conversationPreviewStyles.subtitleClamp}
+        />
         {messageText}
       </>
     );
@@ -1323,7 +1327,7 @@ export const CometChatConversations = (props: ConversationInterface) => {
     if (!lastMessage)
       return (
         <Text
-          style={[mergedStyles.itemStyle.subtitleStyle]}
+          style={[TEXT_START, mergedStyles.itemStyle.subtitleStyle]}
           numberOfLines={1}
           ellipsizeMode={"tail"}
         >
@@ -1337,7 +1341,7 @@ export const CometChatConversations = (props: ConversationInterface) => {
           <Text
             numberOfLines={1}
             ellipsizeMode={"tail"}
-            style={[mergedStyles.typingIndicatorStyle]}
+            style={[TEXT_START, mergedStyles.typingIndicatorStyle]}
           >
             {params.typingText}
           </Text>
@@ -1416,7 +1420,7 @@ export const CometChatConversations = (props: ConversationInterface) => {
           <View
             accessible={true}
             accessibilityLabel={t("PINNED") ?? "Pinned"}
-            style={{ marginRight: theme.spacing.margin.m1 }}
+            style={{ marginEnd: theme.spacing.margin.m1 }}
           >
             <Icon name='keep-fill' color={theme.color.iconSecondary} height={14} width={14} />
           </View>
@@ -1452,7 +1456,7 @@ export const CometChatConversations = (props: ConversationInterface) => {
               <View
                 accessible={true}
                 accessibilityLabel={t("PINNED") ?? "Pinned"}
-                style={{ marginRight: theme.spacing.margin.m1 }}
+                style={{ marginEnd: theme.spacing.margin.m1 }}
               >
                 <Icon name='keep-fill' color={theme.color.iconSecondary} height={14} width={14} />
               </View>
@@ -2152,9 +2156,9 @@ export const CometChatConversations = (props: ConversationInterface) => {
           <Text
             numberOfLines={1}
             ellipsizeMode='tail'
-            style={mergedStyles.itemStyle.titleStyle}
+            style={[TEXT_START, mergedStyles.itemStyle.titleStyle]}
           >
-            {conversationWith.getName()}
+            {stripBidiControls(conversationWith.getName())}
           </Text>
         </View>
       );
@@ -2184,7 +2188,8 @@ export const CometChatConversations = (props: ConversationInterface) => {
   }, [getTrailingView, getPinOnlyTrailingView]);
 
   return (
-    <View style={mergedStyles.containerStyle}>
+    <LayoutDirectionContext.Provider value={direction}>
+    <View style={[mergedStyles.containerStyle, directionStyle(direction)]}>
       <CometChatList
             AppBarOptions={AppBarOptions}
             onError={onError}
@@ -2311,7 +2316,7 @@ export const CometChatConversations = (props: ConversationInterface) => {
                   ...(deleteConversationOptionVisibility
                     ? [
                         {
-                          text: "Delete",
+                          text: t("DELETE"),
                           onPress: () => {
                             setConfirmDelete(longPressId.current);
                             setTooltipVisible(false);
@@ -2377,6 +2382,7 @@ export const CometChatConversations = (props: ConversationInterface) => {
         />
       ) : null}
     </View>
+    </LayoutDirectionContext.Provider>
   );
 };
 
@@ -2412,7 +2418,7 @@ const conversationPreviewStyles = StyleSheet.create({
     width: 3,
     borderRadius: 1.5,
     marginVertical: 3,
-    marginLeft: 4,
+    marginStart: 4,
   },
   blockquoteText: {
     flex: 1,

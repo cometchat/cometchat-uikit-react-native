@@ -108,7 +108,7 @@ const getAIOptionsStyle = (
       titleStyle: {
         ...typography.body.regular,
         color: color.textPrimary,
-        paddingLeft: spacing.padding.p1,
+        paddingStart: spacing.padding.p1,
       },
       iconStyle: {
         height: 24,

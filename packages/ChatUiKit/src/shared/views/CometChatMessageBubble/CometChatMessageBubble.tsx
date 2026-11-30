@@ -73,6 +73,11 @@ export interface CometChatMessageBubbleInterface {
    * @type {BubbleStyles}
    */
   style?: BubbleStyles;
+  /**
+   * Grow the bubble to its max width (80% of the row) instead of sizing it to its content.
+   * For content with no natural width, such as markdown AI replies.
+   */
+  fillWidth?: boolean;
 }
 
 /**
@@ -96,6 +101,7 @@ export const CometChatMessageBubble = memo(
     alignment,
     id,
     style,
+    fillWidth,
   }: CometChatMessageBubbleInterface) => {
     const [_width, setWidth] = useState<number | undefined>();
 
@@ -126,11 +132,11 @@ export const CometChatMessageBubble = memo(
           alignItems: alignItems,
         }}
       >
-        <View style={styles.row}>
+        <View style={fillWidth ? styles.rowFill : styles.row}>
           {LeadingView && LeadingView}
-          <View style={styles.reactionWrap}>
+          <View style={fillWidth ? styles.reactionWrapFill : styles.reactionWrap}>
             {HeaderView && HeaderView}
-            <View style={{ ...style?.containerStyle, overflow: 'hidden', padding: 0, paddingHorizontal: 0, paddingVertical: 0, paddingTop: 0, paddingBottom: 0, paddingLeft: 0, paddingRight: 0 }} onLayout={handleLayout}>
+            <View style={{ ...style?.containerStyle, ...(fillWidth && FILL_SELF), overflow: 'hidden', padding: 0, paddingHorizontal: 0, paddingVertical: 0, paddingTop: 0, paddingBottom: 0, paddingLeft: 0, paddingRight: 0, paddingStart: 0, paddingEnd: 0 }} onLayout={handleLayout}>
               {ReplyView && ReplyView}
               <View style={{
                 padding: style?.containerStyle?.padding,
@@ -139,7 +145,9 @@ export const CometChatMessageBubble = memo(
                 paddingTop: style?.containerStyle?.paddingTop,
                 paddingBottom: style?.containerStyle?.paddingBottom,
                 paddingLeft: style?.containerStyle?.paddingLeft,
-                paddingRight: style?.containerStyle?.paddingRight
+                paddingRight: style?.containerStyle?.paddingRight,
+                paddingStart: style?.containerStyle?.paddingStart,
+                paddingEnd: style?.containerStyle?.paddingEnd
               }}>
                 {ContentView && ContentView}
                 {StatusInfoView && StatusInfoView}
@@ -171,4 +179,16 @@ const styles = StyleSheet.create({
     marginStart: 4,
     maxWidth: "80%",
   },
+  // fillWidth: a definite width from the row down to the content, so percentage widths inside
+  // (markdown paragraphs) resolve instead of collapsing the bubble to its minWidth.
+  rowFill: {
+    flexDirection: "row",
+    alignSelf: "stretch",
+  },
+  reactionWrapFill: {
+    marginStart: 4,
+    maxWidth: "80%",
+    flex: 1,
+  },
 });
+const FILL_SELF = { alignSelf: "stretch" } as const;

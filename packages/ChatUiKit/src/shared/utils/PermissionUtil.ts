@@ -108,7 +108,7 @@ class PermissionUtilIOS {
 
   async startResourceBasedTask(resources: TPermissibleResources[]) {
     const resourcePermStatuses = await this.get(resources);
-    let allResourcesAllowed = true;
+    const denied: TPermissibleResources[] = [];
     for (let i = 0; i < resourcePermStatuses.length; i++) {
       const resourcePermStatus = resourcePermStatuses[i];
       if (
@@ -118,12 +118,23 @@ class PermissionUtilIOS {
         await this.request([resources[i]]);
         [resourcePermStatuses[i]] = await this.get([resources[i]]);
       }
-      if (resourcePermStatuses[i] === this.status.Denied) {
-        allResourcesAllowed = false;
+      // iOS Restricted (Screen Time / MDM) can't be granted in-app either: block it like Denied.
+      if (
+        resourcePermStatuses[i] === this.status.Denied ||
+        resourcePermStatuses[i] === this.status.Restricted
+      ) {
+        denied.push(resources[i]);
       }
     }
-    if (allResourcesAllowed === false) {
-      Alert.alert("", t("CAMERA_PERMISSION"), [
+    const allResourcesAllowed = denied.length === 0;
+    if (!allResourcesAllowed) {
+      // ENG-57317: name what was actually denied (a voice call asks for the microphone only).
+      const message = !denied.includes("mic")
+        ? "CAMERA_PERMISSION"
+        : denied.includes("camera")
+          ? "CAMERA_MICROPHONE_PERMISSION"
+          : "MICROPHONE_ACCESS_PERMISSION";
+      Alert.alert("", t(message), [
         {
           style: "cancel",
           text: t("CANCEL"),

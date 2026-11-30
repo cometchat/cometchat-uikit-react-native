@@ -27,7 +27,9 @@ export interface CometChatNewMessageIndicatorInterface {
 /**
  * CometChatNewMessageIndicator is a component for displaying a "New Messages" separator.
  *
- * It renders a horizontal line with a text label in the center.
+ * It renders a line that runs from the start edge with the label at the end edge (design:
+ * Action Bubble › Divider › New Message Divider — label at the right in LTR, at the left in RTL;
+ * the row mirrors by itself, ENG-41392).
  * The component is fully customizable via styles or by providing a custom view.
  */
 export const CometChatNewMessageIndicator = React.memo((props: CometChatNewMessageIndicatorInterface) => {
@@ -49,7 +51,6 @@ export const CometChatNewMessageIndicator = React.memo((props: CometChatNewMessa
     <View style={indicatorStyles.containerStyle}>
       <View style={indicatorStyles.lineStyle} />
       <Text style={indicatorStyles.textStyle} numberOfLines={1}>{text || t("NEW")}</Text>
-      <View style={indicatorStyles.lineStyle} />
     </View>
   );
 });

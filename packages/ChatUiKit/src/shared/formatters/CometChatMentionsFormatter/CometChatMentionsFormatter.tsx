@@ -14,6 +14,7 @@ import { CometChatTheme } from "../../../theme/type";
 import { deepMerge } from "../../helper/helperFunctions";
 import { unescapeTypedMentionTokensInTree } from "../../utils/mentionTokens";
 import { getCometChatTranslation } from "../../resources/CometChatLocalizeNew/LocalizationManager";
+import { isolateText, stripBidiControls } from "../../helper/textDirection";
 import { readListPage } from "../../offline/twoPhase";
 
 const t = getCometChatTranslation();
@@ -338,8 +339,9 @@ export class CometChatMentionsFormatter extends CometChatTextFormatter {
     return users.map((item: CometChat.User) => {
       return new SuggestionItem({
         id: item?.getUid(),
-        name: item?.getName(),
-        promptText: "@" + item?.getName(),
+        // ENG-41456: the name is shown in the list AND inserted into the composer when picked.
+        name: stripBidiControls(item?.getName()),
+        promptText: "@" + stripBidiControls(item?.getName()),
         trackingCharacter: "@",
         underlyingText: `<@uid:${item?.getUid()}>`,
         leadingIconUrl: item?.getAvatar(),
@@ -658,17 +660,18 @@ export class CometChatMentionsFormatter extends CometChatTextFormatter {
               paddingHorizontal: 2,
             } : {};
 
-            if (this.target === MentionsTargetElement.textbubble) {
-              return (
-                <Text suppressHighlighting={true} key={index} {...onPressProp} style={[textStyle, mentionContainerStyle]}>
-                  {userRegistry[id]}
-                </Text>
-              );
-            }
+            // ENG-41314: an isolated "@name" keeps its own direction and can't reorder the words
+            // around it. Not in the composer input, where the marks would become typed text.
+            // A label that is empty once bidi controls are stripped falls back to the uid, so the
+            // chip is never an invisible, still-pressable span.
+            const label =
+              this.target === MentionsTargetElement.textinput
+                ? userRegistry[id]
+                : isolateText(userRegistry[id]) || isolateText("@" + id);
 
             return (
               <Text suppressHighlighting={true} key={index} {...onPressProp} style={[textStyle, mentionContainerStyle]}>
-                {userRegistry[id]}
+                {label}
               </Text>
             );
           } else {

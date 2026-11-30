@@ -6,6 +6,7 @@ import { SuggestionListStyle } from "../../../theme/type";
 import { Skeleton } from "./Skeleton";
 import { useTheme } from "../../../theme";
 import { useCometChatTranslation } from "../..";
+import { TEXT_START } from "../../helper/layoutDirection";
 
 /**
  * Props for the CometChatSuggestionList component.
@@ -59,9 +60,9 @@ export const CometChatSuggestionList = (props: CometChatSuggestionListInterface)
       <Text
         numberOfLines={1}
         ellipsizeMode='tail'
-        style={[listStyle?.listItemStyle.titleStyle, { flexShrink: 1 }]}
+        style={[TEXT_START, listStyle?.listItemStyle.titleStyle, { flexShrink: 1 }]}
       >
-        <Text style={[listStyle?.listItemStyle.titleStyle, { fontWeight: '700' }]}>@{item.name} </Text>
+        <Text style={[TEXT_START, listStyle?.listItemStyle.titleStyle, { fontWeight: '700' }]}>@{item.name} </Text>
         <Text style={[theme.typography.caption1.regular, { opacity: 0.7 }]}>{t('MESSAGE_COMPOSER_MENTION_NOTIFY_EVERYONE_LABEL')}</Text>
       </Text>
     ) : undefined;

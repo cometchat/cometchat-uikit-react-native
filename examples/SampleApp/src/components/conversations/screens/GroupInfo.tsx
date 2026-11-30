@@ -17,6 +17,7 @@ import {
   CometChatConversationEvents,
   CometChatUIEvents,
   useCometChatTranslation,
+  pluralCountLabel,
 } from '@cometchat/chat-uikit-react-native';
 import { Icon } from '@cometchat/chat-uikit-react-native';
 import { CometChat } from '@cometchat/chat-sdk-react-native';
@@ -57,7 +58,7 @@ const GroupInfo: React.FC<GroupInfoProps> = ({route, navigation}) => {
   );
   const { group } = route.params;
   const theme = useTheme();
-  const { t } = useCometChatTranslation();
+  const { t, language } = useCometChatTranslation();
   const groupListenerId = useRef('groupListener' + new Date().getTime());
 
   const [data, setData] = useState({ groupDetails: group });
@@ -291,13 +292,10 @@ const GroupInfo: React.FC<GroupInfoProps> = ({route, navigation}) => {
               { color: theme.color.textSecondary },
             ]}
           >
-            {data.groupDetails?.getMembersCount() +
-              ' ' +
-              t(
-                data.groupDetails?.getMembersCount() === 1
-                  ? 'MEMBER'
-                  : 'MEMBERS',
-              )}
+            {/* Same wording as the kit's own header: its digits and plural form ("١٣ عضوًا"). */}
+            {data.groupDetails
+              ? pluralCountLabel(t, 'MEMBER_COUNT', data.groupDetails.getMembersCount(), language)
+              : ''}
           </Text>
         </View>
 

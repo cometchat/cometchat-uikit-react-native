@@ -2,6 +2,7 @@ import { ColorValue, ViewStyle, TextStyle } from "react-native";
 import { deepMerge } from "../shared/helper/helperFunctions";
 import { CometChatTheme } from "../theme/type";
 import { DeepPartial } from "../shared/helper/types";
+import { TEXT_START } from "../shared/helper/layoutDirection";
 
 export type ChatHistoryStyle = {
   containerStyle: ViewStyle;
@@ -57,7 +58,7 @@ export const getChatHistoryStyleLight = (
       fontSize: typography.heading4.medium.fontSize,
       fontWeight: typography.heading4.medium.fontWeight,
       color: color.textPrimary,
-      marginLeft: spacing.margin.m2,
+      marginStart: spacing.margin.m2,
       ...typography.heading4.medium,
       fontFamily: typography.heading4.medium.fontFamily,
     },
@@ -81,7 +82,7 @@ export const getChatHistoryStyleLight = (
     },
     newChatTextStyle: {
       fontSize: typography.body.regular.fontSize,
-      marginLeft: spacing.margin.m3,
+      marginStart: spacing.margin.m3,
       fontWeight: typography.body.regular.fontWeight,
       color: color.textPrimary,
       ...typography.body.regular,
@@ -96,6 +97,7 @@ export const getChatHistoryStyleLight = (
       borderBottomColor: color.borderLight,
     },
     sectionHeaderTextStyle: {
+      ...TEXT_START,
       fontSize: typography.caption1.medium.fontSize,
       fontWeight: typography.caption1.medium.fontWeight,
       textTransform: 'capitalize',
@@ -106,6 +108,7 @@ export const getChatHistoryStyleLight = (
       paddingVertical: spacing.padding.p3,
     },
     messageTextStyle: {
+      ...TEXT_START,
       fontSize: typography.body.regular.fontSize,
       lineHeight: 20,
       color: color.textPrimary,

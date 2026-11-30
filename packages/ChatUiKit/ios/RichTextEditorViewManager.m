@@ -3,6 +3,7 @@
 @interface RCT_EXTERN_MODULE(RichTextEditorViewManager, RCTViewManager)
 
 RCT_EXPORT_VIEW_PROPERTY(placeholder, NSString)
+RCT_EXPORT_VIEW_PROPERTY(isRTL, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(editable, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(maxHeight, CGFloat)
 RCT_EXPORT_VIEW_PROPERTY(numberOfLines, NSInteger)

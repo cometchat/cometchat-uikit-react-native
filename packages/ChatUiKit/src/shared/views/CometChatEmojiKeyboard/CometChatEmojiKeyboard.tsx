@@ -11,6 +11,7 @@ import {
 import { useTheme } from "../../../theme";
 import { Icon } from "../../icons/Icon";
 import { Emojis } from "./emojis";
+import { useCometChatTranslation } from "../../resources/CometChatLocalizeNew";
 import Styles from "./style";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -92,7 +93,7 @@ const CategoryList: React.FC<CategoryListProps> = React.memo(
             <TouchableOpacity
               key={emojiCategory.id}
               onPress={() => onCategorySelected(emojiCategory.id)}
-              accessibilityLabel={`Category ${emojiCategory.name}`}
+              accessibilityLabel={emojiCategory.name}
               accessibilityRole='button'
             >
               <View style={[styles.iconContainer, isActive && styles.activeIcon]}>
@@ -174,7 +175,8 @@ const CometChatEmojiKeyboard: React.FC<CometChatEmojiKeyboardProps> = ({
 
   // State for the currently active category and header title.
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
-  const [headerTitle, setHeaderTitle] = useState("Emojis");
+  const { t } = useCometChatTranslation();
+  const [headerTitle, setHeaderTitle] = useState(() => t("EMOJI"));
 
   // A ref to the FlatList for programmatic scrolling.
   const flatListRef = useRef<FlatList<EmojiItem>>(null);
@@ -250,7 +252,7 @@ const CometChatEmojiKeyboard: React.FC<CometChatEmojiKeyboardProps> = ({
       <TouchableOpacity
         onPress={() => handleEmojiPress(item.char)}
         style={styles.emojiItem}
-        accessibilityLabel={`Emoji ${item.char}`}
+        accessibilityLabel={item.char}
         accessibilityRole='button'
       >
         <Text style={[styles.emojiText, { color: theme.color.primary }]}>{item.char}</Text>

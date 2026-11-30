@@ -12,10 +12,10 @@ const Styles = (theme: CometChatTheme) => {
   return StyleSheet.create({
     fixedHeader: {
       paddingBottom: 8,
-      paddingLeft: 12,
+      paddingStart: 12,
       alignSelf: "flex-start",
       top: 0,
-      left: 0,
+      start: 0,
       zIndex: 1,
     },
     flatListContent: {

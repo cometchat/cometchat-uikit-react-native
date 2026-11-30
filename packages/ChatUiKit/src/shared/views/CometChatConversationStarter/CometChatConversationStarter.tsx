@@ -141,13 +141,13 @@ const styles = (theme: ReturnType<typeof useTheme>) =>
     },
     scrollContent: {
       gap: 8,
-      paddingRight: 8,
+      paddingEnd: 8,
     },
     shimmerChip: {
       height: 36,
       borderRadius: 18,
       backgroundColor: theme.color.background4,
-      marginRight: 8,
+      marginEnd: 8,
     },
     chip: {
       paddingHorizontal: 16,

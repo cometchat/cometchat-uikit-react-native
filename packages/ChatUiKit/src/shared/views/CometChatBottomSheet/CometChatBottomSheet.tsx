@@ -19,6 +19,7 @@ import {
 } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { useTheme } from "../../../theme";
+import { directionStyle, useComponentLayoutDirection } from "../../helper/layoutDirection";
 
 /**
  * Props for the CometChatBottomSheet component.
@@ -79,6 +80,8 @@ export interface CometChatBottomSheetInterface {
 const CometChatBottomSheet = forwardRef(
   (props: CometChatBottomSheetInterface, ref) => {
     const theme = useTheme();
+    // Modal content is a new native root: give it the opener's direction (ENG-41333, §4.7).
+    const direction = useComponentLayoutDirection();
     const {
       style = {
         maxHeight: Dimensions.get("screen").height * 0.9,
@@ -171,6 +174,7 @@ const CometChatBottomSheet = forwardRef(
         <Animated.View
           testID='BottomSheet.overlay'
           style={{
+            ...directionStyle(direction),
             flex: 1,
             backgroundColor: overlayAnim.interpolate({
               inputRange: [0, 0.2],
@@ -194,8 +198,8 @@ const CometChatBottomSheet = forwardRef(
             bottom: bottomInset,
             left: 0,
             right: 0,
-            borderTopLeftRadius: 24,
-            borderTopRightRadius: 24,
+            borderTopStartRadius: 24,
+            borderTopEndRadius: 24,
             shadowOffset: { width: 0, height: 6 },
             shadowOpacity: 0.37,
             shadowRadius: 7.49,

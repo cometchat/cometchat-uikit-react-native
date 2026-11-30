@@ -105,7 +105,7 @@ export const getMessageListStylesLight = (
         flexDirection: "column",
         alignItems: "center",
         backgroundColor: color.background1,
-        right: 10,
+        end: 10,
         bottom: 2,
         gap: spacing.padding.p1,
         borderRadius: spacing.radius.max,
@@ -211,7 +211,7 @@ export const getMessageListStylesLight = (
         containerStyle: {
           paddingTop: spacing.padding.p2,
           paddingBottom: spacing.padding.p2,
-          paddingLeft: spacing.padding.p1,
+          paddingStart: spacing.padding.p1,
         },
         textStyle: {
           color: color.receiveBubbleTimestamp,
@@ -257,9 +257,9 @@ export const getMessageListStylesLight = (
           // Figma: padding 4px top/right/left, 0 bottom — leaves a thin bubble-color
           // frame around the media; the timestamp row sits flush under the grid.
           paddingTop: spacing.padding.p1,
-          paddingRight: spacing.padding.p1,
+          paddingEnd: spacing.padding.p1,
           paddingBottom: spacing.padding.p0,
-          paddingLeft: spacing.padding.p1,
+          paddingStart: spacing.padding.p1,
           borderRadius: spacing.radius.r3,
           alignSelf: "flex-start",
         },
@@ -272,7 +272,7 @@ export const getMessageListStylesLight = (
         dateReceiptContainerStyle: {
           // Figma: 2px gap between the media grid and the timestamp row.
           paddingTop: spacing.padding.p0_5,
-          paddingRight: spacing.padding.p1,
+          paddingEnd: spacing.padding.p1,
           paddingBottom: spacing.padding.p1,
         },
       },
@@ -348,9 +348,9 @@ export const getMessageListStylesLight = (
             borderRadius: spacing.radius.r5,
             backgroundColor: color.primary,
             paddingTop: 1,
-            paddingRight: spacing.padding.p1,
+            paddingEnd: spacing.padding.p1,
             paddingBottom: 3,
-            paddingLeft: spacing.padding.p1,
+            paddingStart: spacing.padding.p1,
           },
           textStyle: {
             ...typography.caption2.regular,
@@ -403,10 +403,10 @@ export const getMessageListStylesLight = (
         containerStyle: {
           backgroundColor: "#F9EAEF",
           paddingVertical: 6,
-          borderBottomLeftRadius: 8,
-          borderBottomRightRadius: 8,
-          borderTopLeftRadius: 0,
-          borderTopRightRadius: 0,
+          borderBottomStartRadius: 8,
+          borderBottomEndRadius: 8,
+          borderTopStartRadius: 0,
+          borderTopEndRadius: 0,
           flexDirection: "row",
           alignItems: "center",
         },
@@ -496,9 +496,9 @@ export const getMessageListStylesLight = (
           // Figma: padding 4px top/right/left, 0 bottom — leaves a thin bubble-color
           // frame around the media; the timestamp row sits flush under the grid.
           paddingTop: spacing.padding.p1,
-          paddingRight: spacing.padding.p1,
+          paddingEnd: spacing.padding.p1,
           paddingBottom: spacing.padding.p0,
-          paddingLeft: spacing.padding.p1,
+          paddingStart: spacing.padding.p1,
           borderRadius: spacing.radius.r3,
           overflow: "hidden",
         },
@@ -512,7 +512,7 @@ export const getMessageListStylesLight = (
         dateReceiptContainerStyle: {
           // Figma: 2px gap between the media grid and the timestamp row.
           paddingTop: spacing.padding.p0_5,
-          paddingRight: spacing.padding.p1,
+          paddingEnd: spacing.padding.p1,
           paddingBottom: spacing.padding.p1,
         },
       },
@@ -552,9 +552,9 @@ export const getMessageListStylesLight = (
             borderRadius: spacing.radius.r5,
             backgroundColor: color.primary,
             paddingTop: 1,
-            paddingRight: spacing.padding.p1,
+            paddingEnd: spacing.padding.p1,
             paddingBottom: 3,
-            paddingLeft: spacing.padding.p1,
+            paddingStart: spacing.padding.p1,
           },
           textStyle: {
             ...typography.caption2.regular,
@@ -621,7 +621,7 @@ export const getMessageListStylesDark = (
         flexDirection: "column",
         alignItems: "center",
         backgroundColor: color.background3,
-        right: 10,
+        end: 10,
         bottom: 2,
         gap: spacing.padding.p1,
         borderRadius: spacing.radius.max,
@@ -729,7 +729,7 @@ export const getMessageListStylesDark = (
         containerStyle: {
           paddingTop: spacing.padding.p2,
           paddingBottom: spacing.padding.p2,
-          paddingLeft: spacing.padding.p1,
+          paddingStart: spacing.padding.p1,
         },
         textStyle: {
           color: color.receiveBubbleTimestamp,
@@ -775,9 +775,9 @@ export const getMessageListStylesDark = (
           // Figma: padding 4px top/right/left, 0 bottom — leaves a thin bubble-color
           // frame around the media; the timestamp row sits flush under the grid.
           paddingTop: spacing.padding.p1,
-          paddingRight: spacing.padding.p1,
+          paddingEnd: spacing.padding.p1,
           paddingBottom: spacing.padding.p0,
-          paddingLeft: spacing.padding.p1,
+          paddingStart: spacing.padding.p1,
           borderRadius: spacing.radius.r3,
           alignSelf: "flex-start",
         },
@@ -790,7 +790,7 @@ export const getMessageListStylesDark = (
         dateReceiptContainerStyle: {
           // Figma: 2px gap between the media grid and the timestamp row.
           paddingTop: spacing.padding.p0_5,
-          paddingRight: spacing.padding.p1,
+          paddingEnd: spacing.padding.p1,
           paddingBottom: spacing.padding.p1,
         },
       },
@@ -875,9 +875,9 @@ export const getMessageListStylesDark = (
             borderRadius: spacing.radius.r5,
             backgroundColor: color.primary,
             paddingTop: 1,
-            paddingRight: spacing.padding.p1,
+            paddingEnd: spacing.padding.p1,
             paddingBottom: 3,
-            paddingLeft: spacing.padding.p1,
+            paddingStart: spacing.padding.p1,
           },
           textStyle: {
             ...typography.caption2.regular,
@@ -921,10 +921,10 @@ export const getMessageListStylesDark = (
         containerStyle: {
           backgroundColor: "#3A0C05",
           paddingVertical: 6,
-          borderBottomLeftRadius: 8,
-          borderBottomRightRadius: 8,
-          borderTopLeftRadius: 0,
-          borderTopRightRadius: 0,
+          borderBottomStartRadius: 8,
+          borderBottomEndRadius: 8,
+          borderTopStartRadius: 0,
+          borderTopEndRadius: 0,
           flexDirection: "row",
           alignItems: "center",
           overflow: 'hidden',
@@ -1015,9 +1015,9 @@ export const getMessageListStylesDark = (
           // Figma: padding 4px top/right/left, 0 bottom — leaves a thin bubble-color
           // frame around the media; the timestamp row sits flush under the grid.
           paddingTop: spacing.padding.p1,
-          paddingRight: spacing.padding.p1,
+          paddingEnd: spacing.padding.p1,
           paddingBottom: spacing.padding.p0,
-          paddingLeft: spacing.padding.p1,
+          paddingStart: spacing.padding.p1,
           borderRadius: spacing.radius.r3,
           overflow: "hidden",
         },
@@ -1031,7 +1031,7 @@ export const getMessageListStylesDark = (
         dateReceiptContainerStyle: {
           // Figma: 2px gap between the media grid and the timestamp row.
           paddingTop: spacing.padding.p0_5,
-          paddingRight: spacing.padding.p1,
+          paddingEnd: spacing.padding.p1,
           paddingBottom: spacing.padding.p1,
         },
       },
@@ -1080,9 +1080,9 @@ export const getMessageListStylesDark = (
             borderRadius: spacing.radius.r5,
             backgroundColor: color.primary,
             paddingTop: 1,
-            paddingRight: spacing.padding.p1,
+            paddingEnd: spacing.padding.p1,
             paddingBottom: 3,
-            paddingLeft: spacing.padding.p1,
+            paddingStart: spacing.padding.p1,
           },
           textStyle: {
             ...typography.caption2.regular,

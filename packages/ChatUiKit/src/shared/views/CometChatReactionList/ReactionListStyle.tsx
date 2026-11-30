@@ -41,12 +41,12 @@ export const getReactionListStyleLight = (
       },
       itemTextStyle: {
         color: color.textSecondary,
-        marginLeft: spacing.margin.m1,
+        marginStart: spacing.margin.m1,
         ...typography.body.medium,
       },
       selectedItemTextStyle: {
         color: color.primary,
-        marginLeft: spacing.margin.m1,
+        marginStart: spacing.margin.m1,
         ...typography.body.medium,
       },
     },

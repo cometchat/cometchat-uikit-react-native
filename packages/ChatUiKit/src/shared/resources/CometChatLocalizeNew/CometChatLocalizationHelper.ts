@@ -16,6 +16,7 @@ import ko from './resources/ko/translation.json';
 import tr from './resources/tr/translation.json';
 import nl from './resources/nl/translation.json';
 import it from './resources/it/translation.json';   
+import ar from './resources/ar/translation.json';
 import { Language } from './type';
 
 
@@ -40,6 +41,7 @@ const defaultTranslations = {
     tr,
     nl,
     it,
+    ar,
     "zh-tw":zhTw,
     "en-IN" : en,
     "en-GB" : en,

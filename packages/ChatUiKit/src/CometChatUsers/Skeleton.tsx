@@ -4,6 +4,7 @@ import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from "react-native-svg"
 import { useTheme } from "../theme";
 import type { ColorValue } from "react-native";
 import { CometChatTheme } from "../theme/type";
+import { useRtlMirror } from "../shared/helper/layoutDirection";
 
 /**
  * Animated skeleton placeholder mimicking a *user list* in CometChat UI‑Kit.
@@ -97,6 +98,8 @@ const useRows = (fill: ColorValue) =>
 
 export const Skeleton: React.FC<SkeletonProps> = ({ style }) => {
   const theme = useTheme();
+  // ENG-41390: SVG shapes and the shimmer use fixed x positions; flip the whole skeleton in RTL.
+  const rtlMirror = useRtlMirror();
   const get = <K extends keyof SkeletonStyle>(key: K) => getStyleValue(key, style, theme);
 
   // Shimmer animation ------------------------------------------
@@ -131,7 +134,7 @@ export const Skeleton: React.FC<SkeletonProps> = ({ style }) => {
     <ScrollView
       scrollEnabled={false}
       showsVerticalScrollIndicator={false}
-      style={{ backgroundColor: get("containerBackgroundColor") }}
+      style={[{ backgroundColor: get("containerBackgroundColor") }, rtlMirror]}
     >
       {/* Bottom layer (gradient fill) */}
       <Svg

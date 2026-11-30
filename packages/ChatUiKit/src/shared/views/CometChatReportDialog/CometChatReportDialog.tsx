@@ -18,6 +18,7 @@ import { useCometChatTranslation } from "../../resources/CometChatLocalizeNew";
 import { Icon } from "../../icons/Icon";
 import { CometChat } from "@cometchat/chat-sdk-react-native";
 import { useKeyboard } from "../../helper/useKeyboard";
+import { directionStyle, useComponentLayoutDirection, useInputTextAlign } from "../../helper/layoutDirection";
 
 export interface CometChatReportDialogInterface {
   /** Controls modal visibility */
@@ -99,6 +100,9 @@ export const CometChatReportDialog = (props: CometChatReportDialogInterface) => 
   } = props;
 
   const theme = useTheme();
+  const inputAlign = useInputTextAlign(); // ENG-41384
+  // Modal content is a new native root: give it the opener's direction (ENG-41333, §4.7).
+  const direction = useComponentLayoutDirection();
   const [flagReasons, setFlagReasons] = useState<CometChat.FlagReason[]>(reasons || []);
   const [isFetchingReasons, setIsFetchingReasons] = useState<boolean>(false);
   const [selectedReason, setSelectedReason] = useState<CometChat.FlagReason | null>(null);
@@ -208,7 +212,7 @@ export const CometChatReportDialog = (props: CometChatReportDialogInterface) => 
       onDismiss={onDismiss}
     >
       <KeyboardAvoidingView
-        style={styles.keyboardAvoidingView}
+        style={[styles.keyboardAvoidingView, directionStyle(direction)]}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <ScrollView
@@ -242,7 +246,7 @@ export const CometChatReportDialog = (props: CometChatReportDialogInterface) => 
             <View style={[theme.reportDialogStyles.pillsContainerStyle, pillsContainerStyle]}>
               {isFetchingReasons && (
                 <Text style={[theme.reportDialogStyles.messageTextStyle, { marginBottom: 8 }]}>
-                  {"Loading..."}
+                  {t("LOADING")}
                 </Text>
               )}
               {!isFetchingReasons &&
@@ -309,7 +313,7 @@ export const CometChatReportDialog = (props: CometChatReportDialogInterface) => 
                     onBlur={() => setIsTextInputFocused(false)}
                     onChangeText={(val) => setDescription(val.substring(0, 100))}
                     editable={!isSubmitting}
-                    style={[theme.reportDialogStyles.descriptionTextStyle, descriptionTextStyle]}
+                    style={[inputAlign, theme.reportDialogStyles.descriptionTextStyle, descriptionTextStyle]}
                   />
                 </View>
               </View>

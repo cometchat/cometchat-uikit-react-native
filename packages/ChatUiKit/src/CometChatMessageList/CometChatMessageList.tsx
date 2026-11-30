@@ -32,12 +32,7 @@ import {
   StyleSheet,
   StyleProp,
 } from "react-native";
-import {
-  PanGestureHandler,
-  State,
-  PanGestureHandlerGestureEvent,
-  PanGestureHandlerStateChangeEvent,
-} from "react-native-gesture-handler";
+import { SwipeToReplyView } from "./SwipeToReplyView";
 import { CometChatMessageEvents } from "../shared/events/CometChatMessageEvents";
 import { CometChatConversationEvents } from "../shared/events/conversations";
 import {
@@ -180,6 +175,9 @@ import {
   pinSaveNeedsConfirm,
   carryPinSaveAttrs,
 } from "../shared/utils/PinSaveHelper";
+import { pluralCountLabel } from "../shared/helper/pluralRules";
+import { LayoutDirectionContext, directionStyle, useComponentLayoutDirection } from "../shared/helper/layoutDirection";
+import { stripBidiControls } from "../shared/helper/textDirection";
 
 let _defaultRequestBuilder: CometChat.MessagesRequestBuilder;
 const AVERAGE_ITEM_LENGTH = 120;
@@ -294,6 +292,8 @@ function batchStateUpdates(callback: () => void): void {
  * Properties for rendering the CometChat message list component.
  */
 export interface CometChatMessageListProps {
+  /** Lays this component out `"ltr"` or `"rtl"`, overriding the kit's global `layoutDirection`. Not set = inherit. */
+  layoutDirection?: "ltr" | "rtl";
   /**
    * ID of the parent message when rendering threaded messages.
    *
@@ -902,6 +902,8 @@ export const CometChatMessageList = memo(
         newMessageIndicatorText,
         loadLastAgentConversation = false,
       } = props;
+      // ENG-41333: own setting → enclosing component → global; drives the root and the context.
+      const direction = useComponentLayoutDirection(props.layoutDirection);
 
       // §5.6 — `parentMessage` supersedes `parentMessageId`, and the id is derived from it so
       // every existing scoping path below is untouched. The deprecated prop is still honoured
@@ -1033,7 +1035,7 @@ export const CometChatMessageList = memo(
       const theme = useTheme();
       const themeInternal = useThemeInternal();
       const themeMode = themeInternal.mode; // 'light' or 'dark' - used for FlatList extraData
-      const { t } = useCometChatTranslation();
+      const { t, language } = useCometChatTranslation();
 
       const mergedTheme: CometChatTheme = useMemo(() => {
         const themeClone = deepClone(theme);
@@ -1577,7 +1579,9 @@ export const CometChatMessageList = memo(
                   !message.hasOwnProperty("readAt") &&
                   loggedInUser.current?.getUid() != message?.getSender()?.getUid()
                 ) {
-                  CometChat.markAsRead(message);
+                  CometChat.markAsRead(message).catch((error: any) => {
+                    console.log("Error marking message as read", error);
+                  });
                   if (index == 0)
                     CometChatUIEventHandler.emitMessageEvent(MessageEvents.ccMessageRead, {
                       message,
@@ -3146,7 +3150,9 @@ export const CometChatMessageList = memo(
                 (String(baseMessage.getParentMessageId()) === String(agenticParentId) ||
                   String(baseMessage.getId()) === String(agenticParentId))))
           ) {
-            CometChat.markAsDelivered(newMessage);
+            CometChat.markAsDelivered(newMessage).catch((error: any) => {
+              console.log("Error marking message as delivered", error);
+            });
             bottomHandler(newMessage, isReceived);
           } else {
             return;
@@ -3158,9 +3164,13 @@ export const CometChatMessageList = memo(
             messageToSameConversation(baseMessage);
           if (inSameConversation) {
             if (user) {
-              CometChat.markConversationAsDelivered(user.getUid(), CometChat.RECEIVER_TYPE.USER);
+              CometChat.markConversationAsDelivered(user.getUid(), CometChat.RECEIVER_TYPE.USER).catch((error: any) => {
+                console.log("Error marking conversation as delivered", error);
+              });
             } else if (group) {
-              CometChat.markConversationAsDelivered(group.getGuid(), CometChat.RECEIVER_TYPE.GROUP);
+              CometChat.markConversationAsDelivered(group.getGuid(), CometChat.RECEIVER_TYPE.GROUP).catch((error: any) => {
+                console.log("Error marking conversation as delivered", error);
+              });
             }
             if (!parentMessageId && newMessage.getParentMessageId()) {
               const parentId = String(
@@ -4949,7 +4959,7 @@ export const CometChatMessageList = memo(
               item.getCategory()
             )
           ) {
-            const senderName = (item.getSender()?.getName() || "").trim();
+            const senderName = stripBidiControls(item.getSender()?.getName()).trim();
             return (
               <View style={staticStyles.flexRow}>
                 {Boolean(senderName) && (
@@ -5219,7 +5229,7 @@ export const CometChatMessageList = memo(
                             testID="cc.message.status.not-sent-yet"
                             style={[
                               _style.dateStyles.textStyle,
-                              { textTransform: "none", marginLeft: 4 },
+                              { textTransform: "none", marginStart: 4 },
                               mergedTheme.messageListStyles?.offlineStyles?.notSentYetTextStyle,
                             ]}
                           >
@@ -5261,7 +5271,7 @@ export const CometChatMessageList = memo(
                         <Text
                           style={[
                             _style.dateStyles.textStyle,
-                            { textTransform: "none", marginLeft: 4, color: mergedTheme.color.error },
+                            { textTransform: "none", marginStart: 4, color: mergedTheme.color.error },
                             offlineReceipt === "error" ? mergedTheme.messageListStyles?.offlineStyles?.retryTextStyle : null,
                           ]}
                         >
@@ -5575,8 +5585,7 @@ export const CometChatMessageList = memo(
 
               <Text
                 style={_style.threadedMessageStyles?.indicatorTextStyle}
-              >{`${item.getReplyCount()} ${item.getReplyCount() > 1 ? t("REPLIES") : t("REPLY")
-                }`}</Text>
+              >{pluralCountLabel(t, "REPLY_COUNT", item.getReplyCount(), language)}</Text>
               <CometChatBadge
                 style={{
                   containerStyle: _style.threadedMessageStyles?.unreadCountStyle?.containerStyle,
@@ -5587,7 +5596,7 @@ export const CometChatMessageList = memo(
             </TouchableOpacity>
           );
         },
-        [mergedTheme]
+        [mergedTheme, t, language]
       );
 
       const privateMessage = (item: CometChat.BaseMessage) => {
@@ -5934,89 +5943,48 @@ export const CometChatMessageList = memo(
             return hasTemplate?.ReplyView?.(message, bubbleAlignment) || null;
           }, [hasTemplate, message, bubbleAlignment, mergedTheme, templates]);
 
+          // Hooks run before the template check so every render calls the same hooks.
+          const onLongPress = useCallback(() => {
+            // Ensure the keyboard is dismissed before showing options so the action sheet / menu isn't obscured
+            Keyboard.dismiss();
+
+            if (message.getDeletedBy() != null) return;
+
+            if (!message.getId()) {
+              // Offline: an unsent row offers Retry and Delete (R162).
+              if (offlineReceiptOf(message) !== null) openUnsentMessageOptions(message);
+              return;
+            }
+            // console.log({hasTemplate});
+
+            setSelectedMessage(message);
+            hasTemplate && openOptionsForMessage(message, hasTemplate);
+          }, [hasTemplate, message, openOptionsForMessage]);
+
+          const onPress = useCallback(() => {
+            Keyboard.dismiss();
+          }, []);
+
+          // Swipe-to-reply functionality
+          const onReply = useCallback(() => {
+            if (message.getDeletedBy() != null) return;
+            if (!message.getId()) return;
+
+            CometChatMessageEvents.emit(CometChatMessageEvents.ccReplyToMessage, {
+              message: message,
+              status: messageStatus.inprogress,
+            });
+          }, [message]);
+
+          // Moderation gate for swipe-to-reply, read on release.
+          const canReply = useCallback(() => {
+            const moderationStatus = getModerationStatus(message);
+            const isOutgoing = message.getSender()?.getUid() === loggedInUser.current?.getUid();
+            return !(isOutgoing && moderationStatus && moderationStatus !== "approved" && moderationStatus !== "unmoderated");
+          }, [message]);
+
           if (hasTemplate) {
             if (hasTemplate?.BubbleView) return hasTemplate?.BubbleView(message);
-
-            const onLongPress = useCallback(() => {
-              // Ensure the keyboard is dismissed before showing options so the action sheet / menu isn't obscured
-              Keyboard.dismiss();
-
-              if (message.getDeletedBy() != null) return;
-
-              if (!message.getId()) {
-                // Offline: an unsent row offers Retry and Delete (R162).
-                if (offlineReceiptOf(message) !== null) openUnsentMessageOptions(message);
-                return;
-              }
-              // console.log({hasTemplate});
-
-              setSelectedMessage(message);
-              hasTemplate && openOptionsForMessage(message, hasTemplate);
-            }, [hasTemplate, message, openOptionsForMessage]);
-
-            const onPress = useCallback(() => {
-              Keyboard.dismiss();
-            }, []);
-
-            // Swipe-to-reply functionality
-            const onReply = useCallback(() => {
-              if (message.getDeletedBy() != null) return;
-              if (!message.getId()) return;
-
-              CometChatMessageEvents.emit(CometChatMessageEvents.ccReplyToMessage, {
-                message: message,
-                status: messageStatus.inprogress,
-              });
-            }, [message]);
-
-            const swipeAnimatedValue = useRef(new Animated.Value(0)).current;
-            const replyIconOpacity = useRef(new Animated.Value(0)).current;
-
-            const handlePanGesture = useCallback((event: PanGestureHandlerGestureEvent) => {
-              const { translationX, velocityX } = event.nativeEvent;
-
-              // Only allow swiping from left to right for replies
-              if (translationX <= 0) return;
-
-              const swipeThreshold = 80; // Threshold to trigger reply
-              const maxSwipeDistance = 120; // Maximum swipe distance
-
-              // Calculate progress (0 to 1)
-              const progress = Math.min(translationX / maxSwipeDistance, 1);
-
-              // Update animated values
-              swipeAnimatedValue.setValue(Math.min(translationX, maxSwipeDistance));
-              replyIconOpacity.setValue(progress);
-            }, []);
-
-            const handlePanStateChange = useCallback((event: PanGestureHandlerStateChangeEvent) => {
-              const { state, translationX, velocityX } = event.nativeEvent;
-
-              if (state === State.END) {
-                const swipeThreshold = 80;
-
-                // Reset animations
-                Animated.parallel([
-                  Animated.spring(swipeAnimatedValue, {
-                    toValue: 0,
-                    useNativeDriver: true,
-                  }),
-                  Animated.spring(replyIconOpacity, {
-                    toValue: 0,
-                    useNativeDriver: true,
-                  }),
-                ]).start();
-
-                const moderationStatus = getModerationStatus(message);
-                const isOutgoing = message.getSender()?.getUid() === loggedInUser.current?.getUid();
-                if (isOutgoing && moderationStatus && moderationStatus !== "approved" && moderationStatus !== "unmoderated") return;
-
-                // Trigger reply if threshold is met
-                if (translationX > swipeThreshold || velocityX > 500) {
-                  onReply();
-                }
-              }
-            }, [onReply, message]);
 
             // Disable swipe-to-reply for agent ("@agentic") messages. Covers both the
             // 1:1 AI chat (isAgenticUser, whole conversation) and agent messages inside a
@@ -6026,6 +5994,10 @@ export const CometChatMessageList = memo(
               isAgenticUser ||
               message.getSender?.()?.getRole?.() === "@agentic" ||
               message.getCategory?.() === MessageCategoryConstants.agentic;
+            // The agent's own replies are markdown, which has no natural width: let them fill.
+            const fillWidth =
+              message.getCategory?.() === MessageCategoryConstants.agentic ||
+              message.getCategory?.() === MessageCategoryConstants.stream;
 
             return (
               message.getCategory() === MessageCategoryConstants.action || isAgenticMessage ? (
@@ -6047,40 +6019,34 @@ export const CometChatMessageList = memo(
                       BottomView={BottomView}
                       StatusInfoView={StatusInfoView}
                       style={getCurrentBubbleStyle(message)}
+                      fillWidth={fillWidth}
                     />
                   </TouchableOpacity>
                 </View>
               ) : (
-                <PanGestureHandler
-                  onGestureEvent={handlePanGesture}
-                  onHandlerStateChange={handlePanStateChange}
-                  activeOffsetX={[-10, 10]}
-                  failOffsetY={[-50, 50]}
-                >
-                  <Animated.View style={{ transform: [{ translateX: swipeAnimatedValue }] }}>
-                    <View style={staticStyles.positionRelative}>
-                      <TouchableOpacity
-                        activeOpacity={1}
-                        onPress={Platform.OS === "ios" ? onPress : undefined}
-                        onLongPress={() => (showOptions ? onLongPress() : undefined)}
-                      >
-                        <CometChatMessageBubble
-                          id={`${message.getId()}`}
-                          LeadingView={LeadingView}
-                          HeaderView={HeaderView}
-                          FooterView={FooterView}
-                          ReplyView={ReplyView}
-                          alignment={isThreaded ? "left" : bubbleAlignment}
-                          ContentView={ContentView}
-                          ThreadView={ThreadedView}
-                          BottomView={BottomView}
-                          StatusInfoView={StatusInfoView}
-                          style={getCurrentBubbleStyle(message)}
-                        />
-                      </TouchableOpacity>
-                    </View>
-                  </Animated.View>
-                </PanGestureHandler>
+                <SwipeToReplyView onReply={onReply} canReply={canReply}>
+                  <View style={staticStyles.positionRelative}>
+                    <TouchableOpacity
+                      activeOpacity={1}
+                      onPress={Platform.OS === "ios" ? onPress : undefined}
+                      onLongPress={() => (showOptions ? onLongPress() : undefined)}
+                    >
+                      <CometChatMessageBubble
+                        id={`${message.getId()}`}
+                        LeadingView={LeadingView}
+                        HeaderView={HeaderView}
+                        FooterView={FooterView}
+                        ReplyView={ReplyView}
+                        alignment={isThreaded ? "left" : bubbleAlignment}
+                        ContentView={ContentView}
+                        ThreadView={ThreadedView}
+                        BottomView={BottomView}
+                        StatusInfoView={StatusInfoView}
+                        style={getCurrentBubbleStyle(message)}
+                      />
+                    </TouchableOpacity>
+                  </View>
+                </SwipeToReplyView>
               )
             );
           } else {
@@ -6307,7 +6273,8 @@ export const CometChatMessageList = memo(
                     color: textPrimary,
                   }}
                 >
-                  {userMetadata?.greetingMessage ?? `Hi, I'm ${user.getName()}`}
+                  {userMetadata?.greetingMessage ??
+                    t("AI_AGENT_GREETING").replace("{name}", () => user.getName())}
                 </Text>
               )}
 
@@ -6323,8 +6290,7 @@ export const CometChatMessageList = memo(
                     color: textTertiary,
                   }}
                 >
-                  {userMetadata?.introductoryMessage ??
-                    "I'm here to help! Ask me anything or choose from the suggestions below."}
+                  {userMetadata?.introductoryMessage ?? t("AI_AGENT_INTRO")}
                 </Text>
               )}
 
@@ -6362,7 +6328,7 @@ export const CometChatMessageList = memo(
                           fontWeight: theme.typography.body.regular.fontWeight,
                           fontSize: theme.typography.body.regular.fontSize,
                           color: textSecondary,
-                          paddingRight: mergedTheme.spacing.padding.p2,
+                          paddingEnd: mergedTheme.spacing.padding.p2,
                           flexShrink: 1,
                         }}
                       >
@@ -6385,6 +6351,7 @@ export const CometChatMessageList = memo(
         emptyChatImageView,
         onSuggestedMessageClick,
         mergedTheme,
+        t,
       ]);
 
       const fetchConversationStarters = (): Promise<string[]> => {
@@ -6928,8 +6895,9 @@ export const CometChatMessageList = memo(
       messagesContentListRef.current = orderedMessagesList;
 
       return (
+        <LayoutDirectionContext.Provider value={direction}>
         <CometChatBatchMediaContext.Provider value={batchMediaContextValue}>
-        <View style={mergedTheme.messageListStyles.containerStyle}>
+        <View style={[mergedTheme.messageListStyles.containerStyle, directionStyle(direction)]}>
           {listState == "loading" && messagesList.length == 0 ? (
             getLoadingStateView()
           ) : listState == "error" ? (
@@ -7191,6 +7159,7 @@ export const CometChatMessageList = memo(
           {ToastElement}
         </View>
         </CometChatBatchMediaContext.Provider>
+        </LayoutDirectionContext.Provider>
       );
 
     }
@@ -7292,7 +7261,7 @@ const staticStyles = StyleSheet.create({
     textAlignVertical: "center",
   },
   receiptContainer: {
-    marginLeft: 2,
+    marginStart: 2,
     alignItems: "center",
     justifyContent: "center",
   },

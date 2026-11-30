@@ -21,6 +21,12 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { CometChatMessageEvents } from "../../shared/events/CometChatMessageEvents";
 import { messageStatus } from "../../shared/utils/CometChatMessageHelper";
 import { runAfterInteractions } from "../../shared/utils/runAfterInteractions";
+import {
+  TEXT_START,
+  directionStyle,
+  useComponentLayoutDirection,
+  useInputTextAlign,
+} from "../../shared/helper/layoutDirection";
 
 const { CommonUtil } = NativeModules;
 
@@ -124,14 +130,16 @@ export interface CometChatCreatePollInterface {
  * @returns {JSX.Element} The rendered poll creation UI.
  */
 export const CometChatCreatePoll = (props: CometChatCreatePollInterface) => {
+  // Before the destructure: the placeholder defaults below are translated.
+  const { t } = useCometChatTranslation();
   const {
     title,
-    questionPlaceholderText = "Ask question",
+    questionPlaceholderText = t("ASK_QUESTION"),
     onError,
     user,
     group,
     onClose,
-    answerPlaceholderText = "Answers",
+    answerPlaceholderText = t("ANSWERS"),
     answerHelpText,
     addAnswerText,
     defaultAnswers = 2,
@@ -146,7 +154,9 @@ export const CometChatCreatePoll = (props: CometChatCreatePollInterface) => {
   const [loader, setLoader] = useState(false);
   const loggedInUser = useRef<CometChat.User | null>(null);
   const theme = useTheme();
-  const { t } = useCometChatTranslation();
+  const inputAlign = useInputTextAlign(); // ENG-41384
+  // ENG-57304: Modal content (the composer opens it) starts a new native root; re-apply the kit direction.
+  const direction = useComponentLayoutDirection();
   const answerRefs = useRef<(React.ComponentRef<typeof TextInput> | null)[]>([]);
   const [lastRemovedIndex, setLastRemovedIndex] = useState<number | null>(null);
   const [newlyAddedIndex, setNewlyAddedIndex] = useState<number | null>(null);
@@ -242,7 +252,7 @@ export const CometChatCreatePoll = (props: CometChatCreatePollInterface) => {
       >
         <Icon name='info' color={theme.color.error} size={20} />
         <Text
-          style={[theme.typography.caption1.regular, { color: theme.color.error, marginLeft: 10 }]}
+          style={[theme.typography.caption1.regular, { color: theme.color.error, marginStart: 10 }]}
         >
           {error}
         </Text>
@@ -338,15 +348,15 @@ export const CometChatCreatePoll = (props: CometChatCreatePollInterface) => {
         onChangeText={(text) => handleAnswerTextChange(text, index)}
         placeholder={answerPlaceholderText}
         placeholderTextColor={theme.color.textTertiary}
-        style={{
+        style={[inputAlign, {
           flex: 1,
           padding: Platform.select({ android: 5, ios: 10 }),
           borderWidth: 1,
           borderColor: theme.color.borderLight,
           borderRadius: 8,
-          paddingLeft: 10,
+          paddingStart: 10,
           color: theme.color.textPrimary,
-        }}
+        }]}
       />
     </View>
   );
@@ -368,7 +378,7 @@ export const CometChatCreatePoll = (props: CometChatCreatePollInterface) => {
           width: "100%",
           justifyContent: "center",
           alignItems: "flex-start",
-          paddingLeft: 10,
+          paddingStart: 10,
         }}
       >
         <Text
@@ -468,7 +478,7 @@ export const CometChatCreatePoll = (props: CometChatCreatePollInterface) => {
 
   return (
     <SafeAreaView
-      style={{ flex: 1, backgroundColor: theme.color.background1 }}
+      style={[{ flex: 1, backgroundColor: theme.color.background1 }, directionStyle(direction)]}
       edges={["top", "left", "right"]}
     >
       <KeyboardAvoidingView
@@ -488,14 +498,14 @@ export const CometChatCreatePoll = (props: CometChatCreatePollInterface) => {
             >
               <TouchableOpacity
                 onPress={onClose}
-                style={{ flexDirection: "row", paddingVertical: 20, paddingLeft: 10 }}
+                style={{ flexDirection: "row", paddingVertical: 20, paddingStart: 10 }}
               >
                 <Icon name='arrow-back' />
               </TouchableOpacity>
               <Text
                 style={[
                   theme.typography.heading2.bold,
-                  { color: theme.color.iconPrimary, paddingLeft: 10 },
+                  { color: theme.color.iconPrimary, paddingStart: 10 },
                 ]}
               >
                 {title ? title : t("CREATE_POLL")}
@@ -506,6 +516,7 @@ export const CometChatCreatePoll = (props: CometChatCreatePollInterface) => {
               <View style={{ paddingHorizontal: 20 }}>
                 <Text
                   style={[
+                    TEXT_START,
                     theme.typography.heading4.medium,
                     { marginTop: 15, color: theme.color.textPrimary },
                   ]}
@@ -518,19 +529,21 @@ export const CometChatCreatePoll = (props: CometChatCreatePollInterface) => {
                   placeholder={questionPlaceholderText}
                   placeholderTextColor={theme.color.textTertiary}
                   style={[
+                    inputAlign,
                     {
                       padding: Platform.select({ android: 5, ios: 10 }),
                       borderWidth: 1,
                       borderColor: theme.color.borderLight,
                       borderRadius: 8,
                       marginTop: 10,
-                      paddingLeft: 10,
+                      paddingStart: 10,
                       color: theme.color.textPrimary,
                     },
                   ]}
                 />
                 <Text
                   style={[
+                    TEXT_START,
                     theme.typography.heading4.medium,
                     { marginTop: 25, color: theme.color.textPrimary, marginBottom: 2 },
                   ]}

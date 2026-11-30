@@ -68,6 +68,8 @@ import { CometChatUIEventHandler } from "../shared/events/CometChatUIEventHandle
 import { MessageEvents } from "../shared/events/messages";
 import { CometChatTextFormatter } from "../shared/formatters/CometChatTextFormatter";
 import { applyRawFormatters } from "../shared/formatters/applyRawFormatters";
+import { LayoutDirectionContext, directionStyle, useComponentLayoutDirection } from "../shared/helper/layoutDirection";
+import { SenderLabel } from "../shared/views/SenderLabel";
 import { readListPage } from "../shared/offline/twoPhase";
 import { useOfflineSessionEnded } from "../shared/offline/useOfflineSessionEnded";
 import { useOfflineReconnect } from "../shared/offline/useOfflineReconnect";
@@ -83,6 +85,8 @@ import { CONTRACT_IDS } from "../shared/offline/stateContract";
 const savedRichTextFormatter = new CometChatRichTextFormatter();
 
 export interface CometChatSavedMessagesInterface {
+  /** Lays this component out `"ltr"` or `"rtl"`, overriding the kit's global `layoutDirection`. Not set = inherit. */
+  layoutDirection?: "ltr" | "rtl";
   /** Page size. Defaults to 30; the server caps the whole set at 100. */
   limit?: number;
   /**
@@ -140,6 +144,8 @@ export const CometChatSavedMessages = (props: CometChatSavedMessagesInterface) =
     title,
     style,
   } = props;
+  // ENG-41333: own setting → enclosing component → global; drives the root and the context.
+  const direction = useComponentLayoutDirection(props.layoutDirection);
 
   const theme = useTheme() as CometChatTheme;
 
@@ -544,7 +550,6 @@ export const CometChatSavedMessages = (props: CometChatSavedMessagesInterface) =
       loggedInUser.current?.getUid() ?? null,
       t("YOU") ?? "You"
     );
-    const prefix = prefixName ? `${prefixName}: ` : "";
 
     const rawLabel = preview.text ?? (preview.labelKey ? (t(preview.labelKey) ?? "") : "");
 
@@ -659,14 +664,8 @@ export const CometChatSavedMessages = (props: CometChatSavedMessagesInterface) =
 
     return (
       <View style={localStyles.subtitleRow}>
-        {prefix ? (
-          <Text
-            numberOfLines={1}
-            style={itemStyle?.subtitleStyle}
-          >
-            {prefix}
-          </Text>
-        ) : null}
+        {/* A long name ellipsizes at 40%, as in the conversation list; short ones keep full width. */}
+        <SenderLabel name={prefixName} textStyle={itemStyle?.subtitleStyle} containerStyle={LABEL_LIMIT} />
         {preview.icon ? (
           <Icon
             name={preview.icon as IconName}
@@ -734,7 +733,8 @@ export const CometChatSavedMessages = (props: CometChatSavedMessagesInterface) =
   };
 
   return (
-    <View style={styles.containerStyle}>
+    <LayoutDirectionContext.Provider value={direction}>
+    <View style={[styles.containerStyle, directionStyle(direction)]}>
       {/* Back arrow LEADING the title, matching Group Info / User Info. This is a pushed
           full-screen route, not a modal, so a leading back is the right affordance — a
           trailing ✕ read as "dismiss a sheet". */}
@@ -869,6 +869,7 @@ export const CometChatSavedMessages = (props: CometChatSavedMessagesInterface) =
 
       {ToastElement}
     </View>
+    </LayoutDirectionContext.Provider>
   );
 };
 
@@ -876,6 +877,8 @@ export const CometChatSavedMessages = (props: CometChatSavedMessagesInterface) =
  * Static layout only — nothing here depends on the theme. Anything theme-derived
  * lives in ./style.ts (or conversationStyles, for the row chrome) and is merged in.
  */
+const LABEL_LIMIT = { maxWidth: "40%" } as const;
+
 const localStyles = StyleSheet.create({
   // Block-preview styling, matching CometChatConversations so a saved row and a
   // conversation row render the same message identically.
@@ -908,7 +911,7 @@ const localStyles = StyleSheet.create({
     width: 3,
     borderRadius: 1.5,
     marginVertical: 3,
-    marginLeft: 4,
+    marginStart: 4,
   },
   blockquoteText: {
     flex: 1,

@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   iconContainer: {
-    paddingRight: 15,
+    paddingEnd: 15,
   },
   headingText: {
     fontSize: 20,

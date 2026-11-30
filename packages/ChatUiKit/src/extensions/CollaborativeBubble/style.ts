@@ -49,8 +49,8 @@ export const getCollabBubbleStyleLight = (
         height: 1,
         backgroundColor: color.borderDark,
         width: 240,
-        marginLeft: -4, // Negative margin equal to parent's padding
-        marginRight: -4, // Negative margin equal to parent's padding
+        marginStart: -4, // Negative margin equal to parent's padding
+        marginEnd: -4, // Negative margin equal to parent's padding
       }
     },
     outgoingBubbleStyle: {
@@ -93,8 +93,8 @@ export const getCollabBubbleStyleLight = (
         backgroundColor: color.extendedPrimary800,
         width: 240,
         //position: 'absolute',
-        marginLeft: -4, // Negative margin equal to parent's padding
-        marginRight: -4, // Negative margin equal to parent's padding
+        marginStart: -4, // Negative margin equal to parent's padding
+        marginEnd: -4, // Negative margin equal to parent's padding
       }
     },
   };

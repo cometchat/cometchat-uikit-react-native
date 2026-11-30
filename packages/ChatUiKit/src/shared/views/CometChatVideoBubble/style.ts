@@ -51,7 +51,7 @@ export const getVideoBubbleStylesLight = (
         top: 50
       },
       dateReceiptContainerStyle: {
-        paddingRight: spacing.padding.p1
+        paddingEnd: spacing.padding.p1
       }
     },
     outgoingBubbleStyle: {
@@ -88,7 +88,7 @@ export const getVideoBubbleStylesLight = (
         top: 50
       },
       dateReceiptContainerStyle: {
-        paddingRight: spacing.padding.p1
+        paddingEnd: spacing.padding.p1
       }
     },
   };

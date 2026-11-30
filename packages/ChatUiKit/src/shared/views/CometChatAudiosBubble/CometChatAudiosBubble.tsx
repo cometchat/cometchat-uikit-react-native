@@ -28,6 +28,8 @@ import { CometChatCaptionText } from '../CometChatCaptionText';
 import { useCometChatTranslation } from '../../resources/CometChatLocalizeNew';
 import { ATTACHMENT_COLLAPSED_LIMIT } from '../../constants/UIKitConstants';
 import { AdditionalParams } from "../../base/Types";
+import { PLAYER_DIRECTION, PLAYER_TIME_ALIGN } from "../../helper/layoutDirection";
+import { localizeDigits } from "../../helper/LocalizedDateHelper";
 
 const { SoundPlayer, FileManager } = NativeModules;
 const soundEvents = new NativeEventEmitter(SoundPlayer);
@@ -83,6 +85,7 @@ const AudioFilePlayer = ({
   timeTextStyle,
   downloadIconStyle,
 }: AudioFilePlayerProps) => {
+  const { t, language } = useCometChatTranslation();
   // Offline ON: play the SDK's cached copy (with an extension AVFoundation accepts); else the URL.
   const url = useOfflineMediaUri(attachment, { playable: true });
   // Dimension tokens (theme spacing): CIRCLE 56 = s14, THUMB 12 = s3, TRACK_H = s2 (8) — a proper
@@ -308,12 +311,12 @@ const AudioFilePlayer = ({
 
   return (
     // No own frame — inherits the shared audio-bubble container from the message-bubble wrapper.
-    <View testID="bubble-audio" style={[{ flexDirection: 'row', alignItems: 'center', gap: S.s3 }, containerStyle]}>
+    <View testID="bubble-audio" style={[{ flexDirection: 'row', alignItems: 'center', gap: S.s3 }, containerStyle, PLAYER_DIRECTION]}>
       {/* Play/pause circle */}
       <TouchableOpacity
         onPress={togglePlay}
         accessibilityRole="button"
-        accessibilityLabel={status === 'playing' ? 'Pause audio' : 'Play audio'}
+        accessibilityLabel={status === 'playing' ? t('PAUSE_AUDIO') : t('PLAY_AUDIO')}
         style={[{
           width: CIRCLE,
           height: CIRCLE,
@@ -379,7 +382,7 @@ const AudioFilePlayer = ({
             onPress={download}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityRole="button"
-            accessibilityLabel="Download audio"
+            accessibilityLabel={t("DOWNLOAD_AUDIO")}
           >
             <Icon name="download-fill" size={S.s5} color={downloadColor as string} imageStyle={downloadIconStyle} />
           </TouchableOpacity>
@@ -387,9 +390,9 @@ const AudioFilePlayer = ({
 
         <Text
           allowFontScaling={false}
-          style={[{ ...theme.typography.caption2.regular, color: timeColor, marginTop: S.s0_5 }, timeTextStyle]}
+          style={[PLAYER_TIME_ALIGN, { ...theme.typography.caption2.regular, color: timeColor, marginTop: S.s0_5 }, timeTextStyle]}
         >
-          {`${fmt(displayCur)}/${fmt(duration)}`}
+          {localizeDigits(`${fmt(displayCur)}/${fmt(duration)}`, language)}
         </Text>
       </View>
     </View>
@@ -415,6 +418,7 @@ const AudioFileCard = ({
   fileNameStyle,
   downloadIconStyle,
 }: AudioFileCardProps) => {
+  const { t } = useCometChatTranslation();
   const S = theme.spacing.spacing;
   const url = attachment.getUrl();
   const nameColor = isSentByMe ? theme.color.sendBubbleText : theme.color.receiveBubbleText;
@@ -437,7 +441,7 @@ const AudioFileCard = ({
         onPress={download}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         accessibilityRole="button"
-        accessibilityLabel="Download audio"
+        accessibilityLabel={t("DOWNLOAD_AUDIO")}
       >
         <Icon name="download-fill" size={S.s5} color={downloadColor as string} imageStyle={downloadIconStyle} />
       </TouchableOpacity>

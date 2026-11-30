@@ -63,13 +63,13 @@ export const getSavedMessagesStyleLight = (
     flexDirection: "row",
     alignItems: "center",
     paddingTop: spacing.padding.p4,
-    paddingLeft: spacing.padding.p2,
+    paddingStart: spacing.padding.p2,
     paddingBottom: spacing.padding.p2,
   },
   titleStyle: {
     ...typography.heading1.bold,
     color: color.textPrimary,
-    paddingLeft: spacing.padding.p1,
+    paddingStart: spacing.padding.p1,
   },
   closeButtonIconStyle: {
     tintColor: color.iconPrimary,
@@ -82,7 +82,7 @@ export const getSavedMessagesStyleLight = (
     width: spacing.spacing.s4,
   },
   previewIconContainerStyle: {
-    marginRight: spacing.margin.m1,
+    marginEnd: spacing.margin.m1,
   },
   menuIconStyle: {
     tintColor: color.iconSecondary,

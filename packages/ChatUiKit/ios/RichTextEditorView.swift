@@ -750,38 +750,42 @@ class RichTextView: UITextView {
         super.draw(rect)
 
         // Draw blockquote bars on top of text (decorative side bars)
-        guard textStore.length > 0 else { return }
-
-        let plainText = text ?? ""
-        guard !plainText.isEmpty else { return }
-
-        let lines = plainText.components(separatedBy: "\n")
-
-        var quoteRegions: [(Int, Int)] = []
-        var offset = 0
-        for line in lines {
-            let lineEnd = offset + (line as NSString).length
-            if line.hasPrefix("▎") {
-                if !quoteRegions.isEmpty && offset <= quoteRegions.last!.1 + 1 {
-                    quoteRegions[quoteRegions.count - 1] = (quoteRegions.last!.0, lineEnd)
-                } else {
-                    quoteRegions.append((offset, lineEnd))
-                }
-            }
-            offset = lineEnd + 1
-        }
-
-        guard !quoteRegions.isEmpty else { return }
-
+        let barRects = quoteBarRects()
+        guard !barRects.isEmpty else { return }
         let barColor = UIColor(red: 220/255.0, green: 220/255.0, blue: 220/255.0, alpha: 1.0)
-        let barWidth: CGFloat = 3.0
-        let barRadius = barWidth / 2.0
+        for barRect in barRects {
+            let barPath = UIBezierPath(roundedRect: barRect, cornerRadius: Self.quoteBarWidth / 2.0)
+            barColor.setFill()
+            barPath.fill()
+        }
+    }
 
-        for (regionStart, regionEnd) in quoteRegions {
-            let clampedEnd = min(regionEnd, textStore.length - 1)
-            let safeEnd = max(clampedEnd, regionStart)
+    static let quoteBarWidth: CGFloat = 3.0
 
-            let glyphRange = layoutMgr.glyphRange(forCharacterRange: NSRange(location: regionStart, length: safeEnd - regionStart + 1), actualCharacterRange: nil)
+    /// A run of adjacent "▎" lines: [start, end] offsets (end = the last line's end, before its \n).
+    struct QuoteBarRegion: Equatable {
+        let start: Int
+        let end: Int
+        let rtl: Bool
+    }
+
+    /// The blockquote bars draw(_:) paints, in view coordinates: one per run of adjacent quote lines
+    /// of the same direction, each at its paragraph's start edge (right for RTL), where the hidden
+    /// "▎ " and the headIndent sit.
+    func quoteBarRects() -> [CGRect] {
+        let textStore = self.textStorage
+        let layoutMgr = self.layoutManager
+        guard textStore.length > 0 else { return [] }
+        let plainText = text ?? ""
+        guard !plainText.isEmpty else { return [] }
+
+        var rects: [CGRect] = []
+        let ns = plainText as NSString
+        for region in Self.quoteBarRegions(in: plainText, isRTLAt: { paragraphIsRTL(at: $0, in: ns) }) {
+            let clampedEnd = min(region.end, textStore.length - 1)
+            let safeEnd = max(clampedEnd, region.start)
+
+            let glyphRange = layoutMgr.glyphRange(forCharacterRange: NSRange(location: region.start, length: safeEnd - region.start + 1), actualCharacterRange: nil)
 
             var firstLineRect = CGRect.zero
             var lastLineRect = CGRect.zero
@@ -797,15 +801,53 @@ class RichTextView: UITextView {
 
             let topY = firstLineRect.origin.y + textContainerInset.top
             let bottomY = lastLineRect.origin.y + lastLineRect.height + textContainerInset.top
-            let barX = textContainerInset.left + 1.0
+            let barX = Self.quoteBarX(rtl: region.rtl, width: bounds.width, insetLeft: textContainerInset.left,
+                                      insetRight: textContainerInset.right, barWidth: Self.quoteBarWidth)
 
             guard bottomY > topY else { continue }
 
-            let barRect = CGRect(x: barX, y: topY, width: barWidth, height: bottomY - topY)
-            let barPath = UIBezierPath(roundedRect: barRect, cornerRadius: barRadius)
-            barColor.setFill()
-            barPath.fill()
+            rects.append(CGRect(x: barX, y: topY, width: Self.quoteBarWidth, height: bottomY - topY))
         }
+        return rects
+    }
+
+    /// The paragraph's resolved writing direction, as TextKit lays it out: the direction the
+    /// ENG-57281 pass (applyContentDirection) set, else for `.natural` its first strong letter,
+    /// else the default direction.
+    private func paragraphIsRTL(at offset: Int, in text: NSString) -> Bool {
+        let style = textStorage.attribute(.paragraphStyle, at: offset, effectiveRange: nil) as? NSParagraphStyle
+        var direction = style?.baseWritingDirection ?? .natural
+        if direction == .natural {
+            let paragraph = text.substring(with: text.paragraphRange(for: NSRange(location: offset, length: 0)))
+            direction = RichTextEditorView.firstStrongDirection(paragraph)
+                ?? NSParagraphStyle.defaultWritingDirection(forLanguage: nil)
+        }
+        return direction == .rightToLeft
+    }
+
+    /// Runs of adjacent "▎" lines in `text` (NSString offsets). Adjacent lines merge into one bar
+    /// only when `isRTLAt` gives them the same direction.
+    static func quoteBarRegions(in text: String, isRTLAt: (Int) -> Bool) -> [QuoteBarRegion] {
+        var regions: [QuoteBarRegion] = []
+        var offset = 0
+        for line in text.components(separatedBy: "\n") {
+            let lineEnd = offset + (line as NSString).length
+            if line.hasPrefix("▎") {
+                let rtl = isRTLAt(offset)
+                if let last = regions.last, offset <= last.end + 1, last.rtl == rtl {
+                    regions[regions.count - 1] = QuoteBarRegion(start: last.start, end: lineEnd, rtl: last.rtl)
+                } else {
+                    regions.append(QuoteBarRegion(start: offset, end: lineEnd, rtl: rtl))
+                }
+            }
+            offset = lineEnd + 1
+        }
+        return regions
+    }
+
+    /// The bar's left x: just inside the paragraph's start edge (the right one for RTL).
+    static func quoteBarX(rtl: Bool, width: CGFloat, insetLeft: CGFloat, insetRight: CGFloat, barWidth: CGFloat) -> CGFloat {
+        rtl ? width - insetRight - barWidth - 1.0 : insetLeft + 1.0
     }
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
@@ -926,6 +968,9 @@ extension UIColor {
 // .foregroundColor / .backgroundColor so those colors can be told apart from the ones the
 // editor itself owns (mention purple, link blue, inline code) and survive mention re-styling.
 private let ExternalForegroundKey = NSAttributedString.Key("cometchat.externalForeground")
+/// ENG-57281: marks a paragraph whose alignment the user picked from the toolbar; the automatic
+/// direction (applyContentDirection) leaves it alone.
+private let UserAlignmentKey = NSAttributedString.Key("cometchat.userAlignment")
 
 // Sentinel placed in `pendingStyles` while a caret-armed consumer colour is active. The colour
 // itself lives in `pendingExternalForeground`; the sentinel exists because three lifecycle sites
@@ -1006,6 +1051,141 @@ class RichTextEditorView: UIView, UITextViewDelegate, UIGestureRecognizerDelegat
     private var isInternalChange = false
     private var currentKeyboardHeight: CGFloat = 0
     private var savedSelectionRange: NSRange = NSRange(location: 0, length: 0)
+
+    /// ENG-41384: the kit's direction. iOS views don't get the Yoga direction, so the composer
+    /// is told: placeholder and new paragraphs start at the right edge in RTL.
+    @objc var isRTL: Bool = false {
+        didSet { applyDirection() }
+    }
+    private var startAlignment: NSTextAlignment { isRTL ? .right : .left }
+
+    /// ENG-57281: the keyboard's language; read only while editing. A seam so tests can stand in a
+    /// keyboard: UIKit reports an input mode only for a first responder in a window.
+    @nonobjc lazy var keyboardLanguage: () -> String? = { [weak self] in
+        self?.textView.textInputMode?.primaryLanguage
+    }
+    /// The last keyboard direction seen while editing; kept after the editor loses focus, and while
+    /// a keyboard with no language (emoji, dictation) is up, so nothing moves. nil = no language seen yet.
+    private var keyboardDirection: NSWritingDirection?
+    /// ENG-57281: a paragraph with no letter yet (the empty editor, a new empty line) starts on the
+    /// side of the keyboard's language: English at the left of an RTL screen, Arabic at the right of
+    /// an LTR one. No keyboard language seen yet, the kit's start edge (ENG-41384). The placeholder
+    /// keeps the start edge (applyDirection).
+    private var emptyDirection: NSWritingDirection { keyboardDirection ?? (isRTL ? .rightToLeft : .leftToRight) }
+    private var emptyAlignment: NSTextAlignment { emptyDirection == .rightToLeft ? .right : .left }
+
+    /// Re-reads the keyboard while editing (focus, keyboard switch) and re-aligns when it moved. A
+    /// keyboard with no language (emoji panel, dictation) keeps the last side.
+    private func refreshKeyboardDirection() {
+        guard let now = KeyboardLanguageDirection.of(keyboardLanguage()), now != keyboardDirection else { return }
+        keyboardDirection = now
+        applyContentDirection()
+    }
+
+    @objc private func keyboardLanguageDidChange(_ notification: Notification) {
+        // Posted for any text field in the app; only the editor being typed in follows it. The text
+        // view may report the new mode a moment after the notification, so read it on the next turn.
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, self.textView.isFirstResponder else { return }
+            self.refreshKeyboardDirection()
+        }
+    }
+
+    /// ENG-57281: the alignment the toolbar shows for the paragraph at `index`: the user's toolbar
+    /// choice, else the start edge (as before), never the automatic language alignment.
+    private func toolbarAlignment(in text: NSAttributedString, at index: Int) -> NSTextAlignment {
+        guard index >= 0, index < text.length,
+              let raw = text.attribute(UserAlignmentKey, at: index, effectiveRange: nil) as? NSNumber,
+              let choice = NSTextAlignment(rawValue: raw.intValue) else { return startAlignment }
+        return choice
+    }
+
+    /// ENG-57281: the direction of a paragraph by its first strong letter (Unicode bidi rule P2),
+    /// the same ranges as the JS firstStrongDirection: Hebrew/Arabic/Syriac/Thaana/NKo… and the
+    /// presentation forms are RTL, any other letter LTR. nil = no letter yet (digits, bullets, emoji).
+    static func firstStrongDirection(_ text: String) -> NSWritingDirection? {
+        for scalar in text.unicodeScalars {
+            let v = scalar.value
+            if (0x0590...0x08FF).contains(v) || (0xFB1D...0xFDFF).contains(v) || (0xFE70...0xFEFF).contains(v) {
+                return .rightToLeft
+            }
+            if scalar.properties.isAlphabetic { return .leftToRight }
+        }
+        return nil
+    }
+
+    /// ENG-57281: each paragraph aligns by its own language, like a message bubble: Arabic starts on
+    /// the right and English on the left in either screen direction. A paragraph without letters yet
+    /// starts on the keyboard language's side, else the kit's start edge (ENG-41384); one the user
+    /// aligned from the toolbar keeps that.
+    /// Mutates textStorage in place, so marked text (CJK composition) and the caret are untouched;
+    /// typingAttributes follow the caret's paragraph so the next character continues it.
+    private func applyContentDirection() {
+        let storage = textView.textStorage
+        let ns = storage.string as NSString
+        let wasInternal = isInternalChange
+        isInternalChange = true
+        defer { isInternalChange = wasInternal }
+
+        var caretStyle: NSParagraphStyle?
+        var caretUserChoice: NSTextAlignment?
+        let caret = textView.selectedRange.location
+        let emptyAlignment = self.emptyAlignment
+        let emptyDirection = self.emptyDirection
+        storage.beginEditing()
+        ns.enumerateSubstrings(in: NSRange(location: 0, length: ns.length), options: [.byParagraphs, .substringNotRequired]) { _, range, enclosing, _ in
+            guard enclosing.length > 0 else { return }
+            // The toolbar choice is stored on the marker: applyListIndentation rebuilds every
+            // paragraph style with the start alignment, so it is put back here.
+            let userChoice = (storage.attribute(UserAlignmentKey, at: enclosing.location, effectiveRange: nil) as? NSNumber)
+                .flatMap { NSTextAlignment(rawValue: $0.intValue) }
+            do {
+                let dir = Self.firstStrongDirection(ns.substring(with: range))
+                let alignment: NSTextAlignment = userChoice
+                    ?? (dir == .rightToLeft ? .right : dir == .leftToRight ? .left : emptyAlignment)
+                let base: NSWritingDirection = dir ?? emptyDirection
+                let current = storage.attribute(.paragraphStyle, at: enclosing.location, effectiveRange: nil) as? NSParagraphStyle
+                if current?.alignment != alignment || current?.baseWritingDirection != base {
+                    let style = (current?.mutableCopy() as? NSMutableParagraphStyle) ?? NSMutableParagraphStyle()
+                    style.alignment = alignment
+                    style.baseWritingDirection = base
+                    storage.addAttribute(.paragraphStyle, value: style, range: enclosing)
+                }
+            }
+            if caret >= range.location && caret <= range.location + range.length {
+                caretStyle = storage.attribute(.paragraphStyle, at: enclosing.location, effectiveRange: nil) as? NSParagraphStyle
+                caretUserChoice = userChoice
+            }
+        }
+        storage.endEditing()
+
+        // An empty paragraph at the caret (empty editor, or a new line at the end) has no characters
+        // to carry a style: start it on the keyboard language's side (else the kit's start edge).
+        var attrs = textView.typingAttributes
+        let style = ((caretStyle ?? attrs[.paragraphStyle] as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle)
+            ?? NSMutableParagraphStyle()
+        if caretStyle == nil {
+            style.alignment = emptyAlignment
+            style.baseWritingDirection = emptyDirection
+        }
+        attrs[.paragraphStyle] = style
+        // New characters in a toolbar-aligned paragraph carry the marker, so the choice holds.
+        attrs[UserAlignmentKey] = caretUserChoice.map { NSNumber(value: $0.rawValue) }
+        textView.typingAttributes = attrs
+        if ns.length == 0 { textView.textAlignment = emptyAlignment }
+    }
+
+    private func applyDirection() {
+        placeholderLabel.textAlignment = startAlignment
+        let empty = textView.attributedText.length == 0
+        if empty { textView.textAlignment = emptyAlignment }
+        var attrs = textView.typingAttributes
+        let style = (attrs[.paragraphStyle] as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle
+            ?? NSMutableParagraphStyle()
+        style.alignment = empty ? emptyAlignment : startAlignment
+        attrs[.paragraphStyle] = style
+        textView.typingAttributes = attrs
+    }
 
     @objc var placeholder: String = "" {
         didSet { placeholderLabel.text = placeholder }
@@ -1325,7 +1505,9 @@ class RichTextEditorView: UIView, UITextViewDelegate, UIGestureRecognizerDelegat
             textView.trailingAnchor.constraint(equalTo: trailingAnchor),
             textView.bottomAnchor.constraint(equalTo: bottomAnchor),
 
-            placeholderLabel.leadingAnchor.constraint(equalTo: textView.leadingAnchor, constant: 9)
+            placeholderLabel.leadingAnchor.constraint(equalTo: textView.leadingAnchor, constant: 9),
+            // Full width so textAlignment can put it at the right edge in RTL (ENG-41384).
+            placeholderLabel.trailingAnchor.constraint(equalTo: textView.trailingAnchor, constant: -9)
         ])
 
         placeholderTopConstraint = placeholderLabel.topAnchor.constraint(equalTo: textView.topAnchor, constant: 4)
@@ -1353,6 +1535,7 @@ class RichTextEditorView: UIView, UITextViewDelegate, UIGestureRecognizerDelegat
         NotificationCenter.default.addObserver(self, selector: #selector(textDidChange), name: UITextView.textDidChangeNotification, object: textView)
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillShow(_:)), name: UIResponder.keyboardWillShowNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillHide(_:)), name: UIResponder.keyboardWillHideNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardLanguageDidChange(_:)), name: UITextInputMode.currentInputModeDidChangeNotification, object: nil)
     }
 
     @objc private func keyboardWillShow(_ notification: Notification) {
@@ -1451,6 +1634,7 @@ class RichTextEditorView: UIView, UITextViewDelegate, UIGestureRecognizerDelegat
     }
 
     func textViewDidBeginEditing(_ textView: UITextView) {
+        refreshKeyboardDirection() // ENG-57281: an empty composer's caret on the keyboard's side
         onEditorFocus?([:])
     }
 
@@ -1926,15 +2110,14 @@ class RichTextEditorView: UIView, UITextViewDelegate, UIGestureRecognizerDelegat
             blockType = "heading"
         }
 
-        if let paragraphStyle = attributedText.attribute(.paragraphStyle, at: checkRange.location, effectiveRange: nil) as? NSParagraphStyle {
-            switch paragraphStyle.alignment {
-            case .center:
-                alignment = "center"
-            case .right:
-                alignment = "right"
-            default:
-                alignment = "left"
-            }
+        // ENG-57281: the user's choice (or the start edge), not the automatic language alignment.
+        switch toolbarAlignment(in: attributedText, at: checkRange.location) {
+        case .center:
+            alignment = "center"
+        case .right:
+            alignment = "right"
+        default:
+            alignment = "left"
         }
 
         // Detect code block state from CodeBlockAttributeKey
@@ -2607,12 +2790,10 @@ class RichTextEditorView: UIView, UITextViewDelegate, UIGestureRecognizerDelegat
         let hasNumbered = contentAfterQuote.range(of: "^\\d+\\.\\s", options: .regularExpression) != nil
         let hasChecklist = lineContent.hasPrefix("☐ ") || lineContent.hasPrefix("☑ ")
 
-        var currentAlignment: NSTextAlignment = .left
+        var currentAlignment: NSTextAlignment = startAlignment
         if let attrText = textView.attributedText, attrText.length > 0 {
             let checkIndex = min(max(0, range.location - 1), attrText.length - 1)
-            if let paragraphStyle = attrText.attribute(.paragraphStyle, at: checkIndex, effectiveRange: nil) as? NSParagraphStyle {
-                currentAlignment = paragraphStyle.alignment
-            }
+            currentAlignment = toolbarAlignment(in: attrText, at: checkIndex) // ENG-57281
         }
 
         guard range.length > 0 else {
@@ -2771,6 +2952,7 @@ class RichTextEditorView: UIView, UITextViewDelegate, UIGestureRecognizerDelegat
         // Skip applyListIndentation/renumberNumberedLists during internal changes
         // to avoid resetting typingAttributes set by autoContinueListOnEnter.
         guard !isInternalChange else {
+            applyContentDirection()
             updateContentSize()
             sendContentChange()
             return
@@ -2795,6 +2977,9 @@ class RichTextEditorView: UIView, UITextViewDelegate, UIGestureRecognizerDelegat
 
         // Restore typingAttributes that were wiped by attributedText assignment
         textView.typingAttributes = savedTypingAttrs
+        // ENG-57281: the two passes above rebuild every paragraph style (and the restore above the
+        // typing attributes), so the language-based direction goes on last.
+        applyContentDirection()
 
         // Strip mention styling from typingAttributes after text change.
         // Use whitelist approach: remove any bg that isn't inline code or code block.
@@ -3288,7 +3473,7 @@ class RichTextEditorView: UIView, UITextViewDelegate, UIGestureRecognizerDelegat
             let lineText = nsText.substring(with: lineRange)
 
             let paragraphStyle = NSMutableParagraphStyle()
-            paragraphStyle.alignment = .left
+            paragraphStyle.alignment = startAlignment
             paragraphStyle.lineHeightMultiple = RichTextEditorView.defaultLineHeightMultiple
 
             if lineText.hasPrefix("▎ • ") {
@@ -4352,6 +4537,10 @@ class RichTextEditorView: UIView, UITextViewDelegate, UIGestureRecognizerDelegat
 
         applyListIndentation()
         renumberNumberedLists()
+        // ENG-57281: applyListIndentation rebuilt the paragraph styles with the start alignment and
+        // a natural direction; put each line's own direction back so the quoted line (and its bar)
+        // stays on its language's side.
+        applyContentDirection()
         saveToUndoStack()
         sendContentChange()
         emitActiveStyles()
@@ -4394,6 +4583,8 @@ class RichTextEditorView: UIView, UITextViewDelegate, UIGestureRecognizerDelegat
         textView.text = mutableText as String
         textView.selectedRange = NSRange(location: lineStart + newText.count, length: 0)
         isInternalChange = false
+        // ENG-57281: the plain-text reset above paints the caret paragraph's style over every line.
+        applyContentDirection()
 
         saveToUndoStack()
         sendContentChange()
@@ -4438,6 +4629,7 @@ class RichTextEditorView: UIView, UITextViewDelegate, UIGestureRecognizerDelegat
         textView.text = mutableText as String
         textView.selectedRange = range
         isInternalChange = false
+        applyContentDirection() // ENG-57281: as in setChecklist()
 
         saveToUndoStack()
         sendContentChange()
@@ -4584,6 +4776,8 @@ class RichTextEditorView: UIView, UITextViewDelegate, UIGestureRecognizerDelegat
         paragraphStyle.lineHeightMultiple = RichTextEditorView.defaultLineHeightMultiple
 
         mutableAttrString.addAttribute(.paragraphStyle, value: paragraphStyle, range: lineRange)
+        // ENG-57281: the user's choice wins over the automatic direction.
+        mutableAttrString.addAttribute(UserAlignmentKey, value: NSNumber(value: alignment.rawValue), range: lineRange)
 
         isInternalChange = true
         textView.attributedText = mutableAttrString
@@ -5104,6 +5298,7 @@ class RichTextEditorView: UIView, UITextViewDelegate, UIGestureRecognizerDelegat
 
         applyListIndentation()
         renumberNumberedLists()
+        applyContentDirection() // ENG-57281: put each line's own direction back (see setQuote).
 
         // Restore again after applyListIndentation/renumberNumberedLists which also
         // set textView.attributedText and wipe typingAttributes.
@@ -5141,7 +5336,7 @@ class RichTextEditorView: UIView, UITextViewDelegate, UIGestureRecognizerDelegat
             var displayText = text
             var prefixLength = 0
             let paragraphStyle = NSMutableParagraphStyle()
-            paragraphStyle.alignment = .left
+            paragraphStyle.alignment = startAlignment
             paragraphStyle.lineHeightMultiple = RichTextEditorView.defaultLineHeightMultiple
 
             switch blockType {
@@ -5312,6 +5507,7 @@ class RichTextEditorView: UIView, UITextViewDelegate, UIGestureRecognizerDelegat
         placeholderLabel.isHidden = !textView.text.isEmpty
         isInternalChange = false
         applyListIndentation()
+        applyContentDirection() // ENG-57281: put each line's own direction back (see setQuote).
 
         let endPosition = textView.text?.count ?? 0
 
@@ -5567,7 +5763,7 @@ class RichTextEditorView: UIView, UITextViewDelegate, UIGestureRecognizerDelegat
         // Reset typing attributes to default so text typed after the link
         // is not underlined / styled as a link
         let paragraphStyle = NSMutableParagraphStyle()
-        paragraphStyle.alignment = .left
+        paragraphStyle.alignment = startAlignment
         paragraphStyle.lineHeightMultiple = RichTextEditorView.defaultLineHeightMultiple
         textView.typingAttributes = [
             .font: UIFont.systemFont(ofSize: 16),
@@ -5626,6 +5822,8 @@ class RichTextEditorView: UIView, UITextViewDelegate, UIGestureRecognizerDelegat
             textView.attributedText = previous
             placeholderLabel.isHidden = !textView.text.isEmpty
             isInternalChange = false
+            // ENG-57281: snapshots are taken before the direction pass; re-run it on what came back.
+            applyContentDirection()
             sendContentChange()
         }
     }
@@ -5638,6 +5836,7 @@ class RichTextEditorView: UIView, UITextViewDelegate, UIGestureRecognizerDelegat
         textView.attributedText = next
         placeholderLabel.isHidden = !textView.text.isEmpty
         isInternalChange = false
+        applyContentDirection() // ENG-57281: as in undo()
         sendContentChange()
     }
 
@@ -5958,6 +6157,9 @@ class RichTextEditorView: UIView, UITextViewDelegate, UIGestureRecognizerDelegat
         if (textView.text ?? "").isEmpty {
             resetInlineStateForEmptyComposer()
         }
+        // ENG-57281: text set from JS (an edit, a cleared composer) gets no change notification;
+        // after the reset above, so an empty composer's caret goes back to the kit's start edge.
+        applyContentDirection()
 
         updateContentSize()
         if force {
@@ -6732,7 +6934,7 @@ class RichTextEditorView: UIView, UITextViewDelegate, UIGestureRecognizerDelegat
         textView.selectedRange = NSRange(location: bracketOpen + linkText.count, length: 0)
 
         let paragraphStyle = NSMutableParagraphStyle()
-        paragraphStyle.alignment = .left
+        paragraphStyle.alignment = startAlignment
         paragraphStyle.lineHeightMultiple = RichTextEditorView.defaultLineHeightMultiple
         textView.typingAttributes = [
             .font: UIFont.systemFont(ofSize: 16),
@@ -6761,7 +6963,7 @@ class RichTextEditorView: UIView, UITextViewDelegate, UIGestureRecognizerDelegat
         textView.selectedRange = NSRange(location: newCursorPos, length: 0)
 
         let paragraphStyle = NSMutableParagraphStyle()
-        paragraphStyle.alignment = .left
+        paragraphStyle.alignment = startAlignment
         paragraphStyle.lineHeightMultiple = RichTextEditorView.defaultLineHeightMultiple
         textView.typingAttributes = [
             .font: UIFont.systemFont(ofSize: 16),

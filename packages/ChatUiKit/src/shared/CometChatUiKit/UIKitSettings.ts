@@ -1,5 +1,6 @@
 import { CallingExtension } from "../../calls";
 import { ExtensionsDataSource } from "../framework";
+import type { CometChatLayoutDirection } from "../helper/layoutDirection";
 
 /**
  * Offline settings handed through to the Chat SDK's `OfflineConfig` (README §4). The kit's own
@@ -28,6 +29,11 @@ export type UIKitSettings = {
   roles?: string[];
   callingExtension?: CallingExtension;
   /**
+   * The kit's layout direction: `'auto'` (default, follow the app), `'ltr'` or `'rtl'`. Needs no
+   * `I18nManager.forceRTL` and no reload; the app's own screens are not affected.
+   */
+  layoutDirection?: CometChatLayoutDirection;
+  /**
    * Offline messaging (Chat SDK 4.2.1 or later). `true`, an options object, or an SDK
    * `OfflineConfig`. Absent ⇒ offline off and the kit behaves exactly as before. Ignored by an
    * SDK below 4.2.1, which the kit runs online only.
@@ -49,6 +55,7 @@ export function UIKitSettings({
   extensions,
   roles,
   callingExtension,
+  layoutDirection,
   offline,
 }: UIKitSettings): UIKitSettings {
   return {
@@ -65,6 +72,7 @@ export function UIKitSettings({
     extensions,
     roles,
     callingExtension,
+    layoutDirection,
     offline,
   };
 }
