@@ -16,7 +16,7 @@ Open an issue at https://github.com/cometchat/cometchat-uikit-react-native/issue
 - Platform and OS version (iOS or Android, device or emulator), and whether you use React Native CLI or Expo
 - The React Native version
 - Steps to reproduce, expected behaviour and actual behaviour
-- Relevant logs or a screenshot
+- Relevant logs or a screenshot, with App IDs, Auth Keys, REST API keys, auth tokens and user data removed
 
 To report a security vulnerability, follow [packages/ChatUiKit/SECURITY.md](packages/ChatUiKit/SECURITY.md)
 (email security@cometchat.com). Never open a public issue for a security report.
