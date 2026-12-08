@@ -23,7 +23,7 @@ Dive straight into our Sample Apps to see CometChat UI Kit in action! Whether yo
 
 ## Prerequisites
 
-- **Node.js** 18 or higher
+- **Node.js** 22.13 or higher
 - **React Native** Version 0.77 or later (up to the latest version)  
 
 **iOS**
@@ -33,7 +33,7 @@ Dive straight into our Sample Apps to see CometChat UI Kit in action! Whether yo
 
 **Android**
 - Android Studio
-- Android device or emulator with Android version 5.0 or above.
+- Android device or emulator with Android 7.0 (API 24) or above.
 
 ## Getting Started
 
@@ -42,7 +42,7 @@ To set up React Native Chat UIKit and utilize CometChat for your chat functional
 2. After registering, log into your CometChat account and create a new app. Once created, CometChat will generate an Auth Key and App ID for you. Keep
    these credentials secure as you'll need them later.
 3. Check the [Key Concepts](https://www.cometchat.com/docs/fundamentals/key-concepts) to understand the basic components of CometChat.
-4. Refer to the [Integration Steps](https://www.cometchat.com/docs/ui-kit/react-native/5.0/getting-started) in our documentation to integrate the UI Kit into your iOS app.
+4. Refer to the integration steps in our documentation to add the UI Kit to your app: [React Native CLI](https://www.cometchat.com/docs/ui-kit/react-native/react-native-cli-integration) or [Expo](https://www.cometchat.com/docs/ui-kit/react-native/expo-integration).
 
 ## Integrate with AI Coding Agents
 
@@ -60,5 +60,9 @@ To learn more, visit [CometChat Agent Skills](https://www.cometchat.com/docs/age
 
 ## Help and Support
 
-For issues running the project or integrating with our UI Kits, consult our [documentation](https://www.cometchat.com/docs/ui-kit/react-native/5.0/overview)
+For issues running the project or integrating with our UI Kits, consult our [documentation](https://www.cometchat.com/docs/ui-kit/react-native/overview)
 or create a [support ticket](https://help.cometchat.com/hc/en-us) or seek real-time support via the [CometChat Dashboard](https://app.cometchat.com/).
+
+## Contributing
+
+Bug reports and small fixes are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to report an issue and submit a pull request. [AGENTS.md](AGENTS.md) holds the commands and rules for AI coding agents (and for people changing this kit).
