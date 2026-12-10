@@ -92,6 +92,15 @@ import { CometChatTheme } from "../theme/type";
 import { MenuItemInterface } from "../shared/views/CometChatTooltipMenu/CometChatTooltipMenu";
 import { JSX } from "react";
 import { useCometChatTranslation } from "../shared/resources/CometChatLocalizeNew";
+import { PushPackage } from "../calls/PushPackage";
+import {
+  buildCallFromPNCallInfo,
+  callStatusFromEndEvent,
+  recallCall,
+  rememberCall,
+  PNCallInfoLike,
+  PNCallLifecycleEventLike,
+} from "../calls/PNCallInfo";
 import { LayoutDirectionContext, directionStyle, useComponentLayoutDirection, TEXT_START } from "../shared/helper/layoutDirection";
 
 let __listenerIdCounter = 0;
@@ -791,10 +800,48 @@ export const CometChatConversations = (props: ConversationInterface) => {
   };
 
   /**
+   * The row already on screen for `conversation`, or undefined if there is none.
+   *
+   * By id first, which is how every server message is matched. Then, for a miss, by WHO the
+   * conversation is with — the other user's uid or the group's guid — because a conversation id
+   * is only as good as whoever stamped it. A server message always carries the server's id, but
+   * a call the Kit hand-builds (from a VoIP payload, or from `initiateCall`'s response) carries
+   * whatever the Kit derived, and `getConversationFromMessage` copies that field verbatim rather
+   * than deriving one. One wrong derivation was enough to put the same person in the list twice
+   * (`cometchat-uid-1_user_android` inserted next to the server's `android_user_cometchat-uid-1`).
+   *
+   * Matching on the other party is exact, not a heuristic: there is one conversation per pair of
+   * users and one per group, so a row with the same type and the same counterpart IS this
+   * conversation. Uids are compared case-insensitively because the server lower-cases them when
+   * it builds the id. The row found keeps its own (server) id, so the update lands on it.
+   */
+  const findExistingConversationRow = (
+    conversation: CometChat.Conversation
+  ): CometChat.Conversation | undefined => {
+    const byId = conversationListRef.current?.getListItem(
+      conversation.getConversationId()
+    ) as unknown as CometChat.Conversation | undefined;
+    if (byId) return byId;
+
+    const type = conversation.getConversationType?.();
+    const withEntity: any = conversation.getConversationWith?.();
+    const counterpart =
+      type === CometChat.RECEIVER_TYPE.GROUP ? withEntity?.getGuid?.() : withEntity?.getUid?.();
+    if (!type || !counterpart) return undefined;
+    const wanted = String(counterpart).toLowerCase();
+
+    const rows = (conversationListRef.current?.getAllListItems?.() ?? []) as any[];
+    return rows.find((row: any) => {
+      if (row?.getConversationType?.() !== type) return false;
+      const other: any = row?.getConversationWith?.();
+      const id = type === CometChat.RECEIVER_TYPE.GROUP ? other?.getGuid?.() : other?.getUid?.();
+      return id !== undefined && id !== null && String(id).toLowerCase() === wanted;
+    });
+  };
+
+  /**
    * Updates the conversation with a new message and moves it to the top of the list.
    * @param newMessage - The new message to update.
-   */
-  /**
    * @param countUnread false for a message the SDK's catch-up sweep delivered (offline ON): the
    *        synced conversation counts already include it (UIK-SYNC-02).
    */
@@ -804,16 +851,16 @@ export const CometChatConversations = (props: ConversationInterface) => {
         if (newMessage.getCategory() === MessageCategoryConstants.interactive) {
           // TODO: Show unsupported message view.
         }
-        const oldConversation: CometChat.Conversation = conversationListRef.current?.getListItem(
-          conversation.getConversationId()
-        );
+        const oldConversation = findExistingConversationRow(
+          conversation
+        ) as CometChat.Conversation;
         if (oldConversation == undefined) {
           // If conversation not found, add it.
           CometChat.CometChatHelper.getConversationFromMessage(newMessage)
             .then((newConversation) => {
               if (
                 countUnread &&
-                newConversation?.getLastMessage().getSender().getUid() !==
+                newConversation?.getLastMessage?.()?.getSender?.()?.getUid?.() !==
                 loggedInUser.current?.getUid()
               )
                 newConversation.setUnreadMessageCount(1);
@@ -847,7 +894,11 @@ export const CometChatConversations = (props: ConversationInterface) => {
         }
         // Update last message and unread count.
         oldConversation.setLastMessage(newMessage);
-        if (countUnread && newMessage.getSender().getUid() != loggedInUser.current?.getUid())
+        // Optional-chained throughout. A call reaches here as the conversation's latest
+        // activity (ENG-41345) and a hand-built `CometChat.Call` is not guaranteed a sender,
+        // where a server message always has one. A throw here would be swallowed by this
+        // promise's `catch` and the row would silently never update — the very symptom.
+        if (countUnread && newMessage.getSender?.()?.getUid?.() != loggedInUser.current?.getUid())
           oldConversation.setUnreadMessageCount(oldConversation.getUnreadMessageCount() + 1);
         placeConversation(CommonUtils.clone(oldConversation));
       })
@@ -1508,24 +1559,45 @@ export const CometChatConversations = (props: ConversationInterface) => {
   };
 
   /**
-   * Increments the unread message count for a conversation.
-   * @param conversation - The conversation to update.
-   * @returns The updated conversation.
+   * A call became this conversation's latest activity: make it the row's preview and move the
+   * row the same way an incoming message would (ENG-41345).
+   *
+   * This replaces a bespoke copy of `updateLastMessage` that the five call sites below each
+   * ran, and which was wrong in both of the ways the ticket describes:
+   *
+   *  • **The preview never changed.** The old path ran the call's conversation through an
+   *    `updateUnreadMessageCount` helper that, whenever the conversation was ALREADY in the
+   *    list — the ordinary case, a chat you have texted before — bumped the count on the row
+   *    already on screen and `return`ed THAT row. The conversation built from the call, the
+   *    only object carrying the call as its last message, was dropped on the floor. The four
+   *    `ccCall*` handlers then handed the untouched old row to `updateList`, so the row was
+   *    rewritten with the text message and timestamp it already had. The returned row was also
+   *    the LIVE list object rather than a clone, so even a real change could fail to re-render.
+   *  • **The row never moved.** `updateList` splices a row in place and is a no-op for a row
+   *    that is not already in the list (`CometChatList.tsx`). Every other "new activity" path
+   *    in this component goes through `placeConversation`, which applies the one ordering rule
+   *    that pins and new messages share.
+   *
+   * `updateLastMessage` is that path, so calls now take it instead of near-copying it: the
+   * call becomes the last message, the unread count is bumped only for activity that is not
+   * this user's own, and the row is placed by the shared ordering rule. This matches the
+   * native Android v6 kit, where `updateConversationWithCall` likewise does nothing of its own
+   * and delegates to the single `updateConversation(conversation, isActionMessage = false)`
+   * the message events use — base the row on the call's conversation, never bump unread for
+   * `isSentByMe`, and re-insert at the top of the unpinned block
+   * (`chatuikit-core/.../CometChatConversationsViewModel.kt`, `updateConversationWithCall` at
+   * 1335 and `updateConversation` at 1538).
+   *
+   * The `shouldUpdateOnCallActivities()` gate lives here, once, instead of in each handler.
    */
-  const updateUnreadMessageCount = (conversation: CometChat.Conversation) => {
-    if (!conversationListRef.current) {
-      conversation.setUnreadMessageCount(1);
-      return conversation;
+  const updateConversationFromCall = (call?: CometChat.Call) => {
+    if (!call) return;
+    if (!CometChatUIKit.getConversationUpdateSettings().shouldUpdateOnCallActivities()) return;
+    try {
+      updateLastMessage(call);
+    } catch (e) {
+      onError && onError(e as CometChat.CometChatException);
     }
-    const oldConversation: CometChat.Conversation = conversationListRef.current.getListItem(
-      conversation["conversationId"]
-    ) as unknown as CometChat.Conversation;
-    if (oldConversation == undefined) {
-      conversation.setUnreadMessageCount(1);
-      return conversation;
-    }
-    oldConversation.setUnreadMessageCount(oldConversation.getUnreadMessageCount() + 1);
-    return oldConversation;
   };
 
   // Offline (ON path): an own pending send moves its chat to the top with that preview
@@ -1653,67 +1725,61 @@ export const CometChatConversations = (props: ConversationInterface) => {
     );
 
     // Listen for call events.
-    CometChat.addCallListener(
-      callListenerId,
-      new CometChat.CallListener({
-        onIncomingCallReceived: (call: CometChat.Call) => {
-          CometChat.CometChatHelper.getConversationFromMessage(call)
-            .then((conversation) => {
-              if (!CometChatUIKit.getConversationUpdateSettings().shouldUpdateOnCallActivities()) {
-                return;
-              }
-              conversation = updateUnreadMessageCount(conversation);
-              conversation.setLastMessage(call);
-              conversationListRef.current?.updateList(conversation);
-            })
-            .catch((e) => {
-              onError && onError(e);
-            });
-        },
-        onOutgoingCallAccepted: (call: any) => {
-          CometChat.CometChatHelper.getConversationFromMessage(call)
-            .then((conversation) => {
-              if (!CometChatUIKit.getConversationUpdateSettings().shouldUpdateOnCallActivities()) {
-                return;
-              }
-              conversation = updateUnreadMessageCount(conversation);
-              conversation.setLastMessage(call);
-              conversationListRef.current?.updateList(conversation);
-            })
-            .catch((e) => {
-              onError && onError(e);
-            });
-        },
-        onOutgoingCallRejected: (call: any) => {
-          CometChat.CometChatHelper.getConversationFromMessage(call)
-            .then((conversation) => {
-              if (!CometChatUIKit.getConversationUpdateSettings().shouldUpdateOnCallActivities()) {
-                return;
-              }
-              conversation = updateUnreadMessageCount(conversation);
-              conversation.setLastMessage(call);
-              conversationListRef.current?.updateList(conversation);
-            })
-            .catch((e) => {
-              onError && onError(e);
-            });
-        },
-        onIncomingCallCancelled: (call: any) => {
-          CometChat.CometChatHelper.getConversationFromMessage(call)
-            .then((conversation) => {
-              if (!CometChatUIKit.getConversationUpdateSettings().shouldUpdateOnCallActivities()) {
-                return;
-              }
-              conversation = updateUnreadMessageCount(conversation);
-              conversation.setLastMessage(call);
-              conversationListRef.current?.updateList(conversation);
-            })
-            .catch((e) => {
-              onError && onError(e);
-            });
-        },
-      })
-    );
+    //
+    // This replaces the Chat SDK `CallListener` whose four handlers all did the same thing:
+    // take the `CometChat.Call` off the event, make a conversation of it and set it as that
+    // conversation's last message. Only the REMOTE side was unique to it — a call this user
+    // places already reaches this list as a message — so what is subscribed to here is the
+    // remote side: a call ringing on this device, and that call ending.
+    //
+    // A VoIP event carries a flat `PNCallInfo`, not a `CometChat.Call`, so it is hydrated into
+    // one by the shared helper before anything downstream sees it; `getConversationFromMessage`
+    // reads the sender, receiver and conversation id off a real message and would otherwise
+    // have nothing to work with. The `shouldUpdateOnCallActivities()` gate is unchanged and
+    // still decides whether a call touches this list at all.
+    const voipSubscriptions: Array<() => void> = [];
+    if (PushPackage.isVoipPackageInstalled) {
+      const voip = PushPackage.CometChatVoipNotifications;
+
+      try {
+        // Replaces `onIncomingCallReceived`.
+        voipSubscriptions.push(
+          voip.onCallRinging((info: PNCallInfoLike) => {
+            // Remembered so the end event below — which carries a session id, a reason and
+            // at most the raw `callAction`, but no caller — can still name the caller.
+            rememberCall(info);
+            updateConversationFromCall(
+              buildCallFromPNCallInfo(info, { loggedInUser: loggedInUser.current })
+            );
+          })
+        );
+
+        // Replaces `onIncomingCallCancelled`, and covers rather more: this fires for a ringing
+        // call cancelled, declined, ended or rung out, so the row's last message ends up with
+        // the right call status in each case rather than only on a cancel.
+        voipSubscriptions.push(
+          voip.onCallEnded((event: PNCallLifecycleEventLike) => {
+            // `recallCall` can only hit on the device that RANG — `onCallRinging` is the
+            // callee's event, so a caller never remembered this session and bails here. That is
+            // correct and not the cause of ENG-41345: a caller's own call reaches this list
+            // through the `ccOutgoingCall` / `ccCallRejected` / `ccCallEnded` UI events below,
+            // which carry a full `CometChat.Call` and need no lookup.
+            const info = recallCall(event?.sessionId);
+            if (!info) return;
+            updateConversationFromCall(
+              buildCallFromPNCallInfo(info, {
+                loggedInUser: loggedInUser.current,
+                status: callStatusFromEndEvent(event),
+              })
+            );
+          })
+        );
+      } catch (e) {
+        // A voip package without these events. The list then simply does not refresh on a
+        // remote call, which is what it did before the VoIP packages existed.
+        console.log("[CometChatConversations] could not subscribe to the VoIP call events", e);
+      }
+    }
 
     // Listen for group events.
     const groupListenerHandlers = {
@@ -2022,75 +2088,38 @@ export const CometChatConversations = (props: ConversationInterface) => {
     });
 
     // Listen for call events via UI event handler.
+    //
+    // All four are the same thing — a call became this conversation's latest activity — so all
+    // four take the one path, exactly as the native Android kit routes its four
+    // `CometChatCallEvent` cases into a single `updateConversationWithCall`.
     CometChatUIEventHandler.addCallListener(callListenerId, {
-      ccOutgoingCall: ({ call }: any) => {
-        CometChat.CometChatHelper.getConversationFromMessage(call)
-          .then((conversation) => {
-            if (!CometChatUIKit.getConversationUpdateSettings().shouldUpdateOnCallActivities()) {
-              return;
-            }
-            conversation = updateUnreadMessageCount(conversation);
-            conversationListRef.current?.updateList(conversation);
-          })
-          .catch((e) => {
-            onError && onError(e);
-          });
-      },
-      ccCallAccepted: ({ call }: any) => {
-        CometChat.CometChatHelper.getConversationFromMessage(call)
-          .then((conversation) => {
-            if (!CometChatUIKit.getConversationUpdateSettings().shouldUpdateOnCallActivities()) {
-              return;
-            }
-            conversation = updateUnreadMessageCount(conversation);
-            conversationListRef.current?.updateList(conversation);
-          })
-          .catch((e) => {
-            onError && onError(e);
-          });
-      },
-      ccCallRejected: ({ call }: any) => {
-        CometChat.CometChatHelper.getConversationFromMessage(call)
-          .then((conversation) => {
-            if (!CometChatUIKit.getConversationUpdateSettings().shouldUpdateOnCallActivities()) {
-              return;
-            }
-            conversation = updateUnreadMessageCount(conversation);
-            conversationListRef.current?.updateList(conversation);
-          })
-          .catch((e) => {
-            onError && onError(e);
-          });
-      },
-      ccCallEnded: ({ call }: any) => {
-        // CometChatIncomingCall emits ccCallEnded with no call when the session ends. The SDK
-        // throws inside getConversationFromMessage(undefined) without rejecting the promise it
-        // returns, so the .catch below never runs and the error surfaces as an unhandled rejection.
-        if (!call) return;
-        CometChat.CometChatHelper.getConversationFromMessage(call)
-          .then((conversation) => {
-            if (!CometChatUIKit.getConversationUpdateSettings().shouldUpdateOnCallActivities()) {
-              return;
-            }
-            conversation = updateUnreadMessageCount(conversation);
-            conversationListRef.current?.updateList(conversation);
-          })
-          .catch((e) => {
-            onError && onError(e);
-          });
-      },
+      ccOutgoingCall: ({ call }: any) => updateConversationFromCall(call),
+      ccCallAccepted: ({ call }: any) => updateConversationFromCall(call),
+      ccCallRejected: ({ call }: any) => updateConversationFromCall(call),
+      ccCallEnded: ({ call }: any) => updateConversationFromCall(call),
     });
 
     // Cleanup all listeners on unmount.
     return () => {
       CometChat.removeUserListener(userListenerId);
-      CometChat.removeCallListener(callListenerId);
+      // Each VoIP subscription hands back its own unsubscriber; leaving them attached would
+      // leak one per mount and update a list that is no longer on screen.
+      voipSubscriptions.forEach((off) => {
+        try {
+          off();
+        } catch (e) {
+          // already gone
+        }
+      });
       CometChat.removeGroupListener(groupListenerId);
       sweptGroupActions.unsubscribe();
       CometChatUIEventHandler.removeMessageListener(messageListenerId);
       CometChatUIEventHandler.removeConversationListener(conversationListenerId);
       CometChatUIEventHandler.removeGroupListener(groupListenerId);
       CometChatUIEventHandler.removeUserListener(userListenerId);
+      // The call listener was added above but never removed, so every remount left another
+      // one attached and one call ended up applied N times to the list.
+      CometChatUIEventHandler.removeCallListener(callListenerId);
     };
   }, []);
 

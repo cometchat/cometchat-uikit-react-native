@@ -173,6 +173,7 @@
     "CALL_ENDED": "कॉल एंडेड",
     "CALL_BUSY": "कॉल व्यस्त है",
     "CALLING": "कॉलिंग...।",
+    "RINGING": "घंटी बज रही है...",
     "ADD": "जोड़ें",
     "NO_BANNED_MEMBERS_FOUND": "कोई प्रतिबंधित सदस्य नहीं मिला",
     "BANNED_MEMBERS": "प्रतिबंधित सदस्य",

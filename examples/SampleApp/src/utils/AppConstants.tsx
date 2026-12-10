@@ -5,7 +5,7 @@ export const AppConstants = {
   appId: '',
   region: '',
   subscriptionType: 'ALL_USERS',
-  versionNumber: 'V5.7.0',
+  versionNumber: 'V5.8.0',
   /**
    * The sample app turns offline support ON (the kit itself keeps it OFF unless the app passes
    * `UIKitSettings.offline`). Set to `false` to run the sample with offline off.

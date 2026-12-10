@@ -47,6 +47,7 @@
     "BLOCK_SURE": "您确定要屏蔽此联系人吗？您将不再收到他们的消息。",
     "BLOCK_USER": "屏蔽用户",
     "CALLING": "正在打电话...",
+    "RINGING": "正在响铃...",
     "CALLS": "通话",
     "CALL_ACCEPTED": "通话已接受",
     "CALL_ANSWERED": "来电已接听",

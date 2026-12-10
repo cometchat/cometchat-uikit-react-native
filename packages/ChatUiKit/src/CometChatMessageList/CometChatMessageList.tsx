@@ -32,6 +32,7 @@ import {
   StyleSheet,
   StyleProp,
 } from "react-native";
+import { withoutMessagesAlreadyInList } from "./messageIdentity";
 import { SwipeToReplyView } from "./SwipeToReplyView";
 import { CometChatMessageEvents } from "../shared/events/CometChatMessageEvents";
 import { CometChatConversationEvents } from "../shared/events/conversations";
@@ -157,8 +158,18 @@ import { MessageModals } from "./components/MessageModals";
 import { ReactionModals } from "./components/ReactionModals";
 import { MessageOptionsSheet } from "./components/MessageOptionsSheet";
 import { MessageListItem } from "./components/MessageListItem";
+import { applyFilterToRequest, isAcceptedByFilter, isLiveMessageFiltered, MessageListFilter, readFilterFor } from "./messageListFilter";
 import CometChatConversationStarter from "../shared/views/CometChatConversationStarter/CometChatConversationStarter";
 import CometChatSmartReplies from "../shared/views/CometChatSmartReplies/CometChatSmartReplies";
+import { PushPackage } from "../calls/PushPackage";
+import {
+  buildCallFromPNCallInfo,
+  callStatusFromEndEvent,
+  recallCall,
+  rememberCall,
+  PNCallInfoLike,
+  PNCallLifecycleEventLike,
+} from "../calls/PNCallInfo";
 import {
   applyPinSaveAnswer,
   isPinned,
@@ -936,7 +947,6 @@ export const CometChatMessageList = memo(
       const hideFlagMessageOption = isAgenticUser ? true : propHideFlagMessageOption;
       const hideMarkAsUnreadOption = (isAgenticUser || !!parentMessageId) ? true : !showMarkAsUnreadOption;//hide for threads and agentic users
 
-      const callListenerId = "call_" + Date.now() + "_" + (++__listenerIdCounter);
       const effectiveHideModeration = hideModerationStatus;
       const groupListenerId = "group_" + Date.now() + "_" + (++__listenerIdCounter);
       const uiEventListener = "uiEvent_" + Date.now() + "_" + (++__listenerIdCounter);
@@ -951,8 +961,18 @@ export const CometChatMessageList = memo(
       const shouldSuppressHighlightRef = useRef(false);
       const { showToast, ToastElement } = useToast();
       // The types and categories this list loads (an integrator builder's own when it sets them):
-      // the offline sweep inserts only rows that pass the same filter. `null` = no filter.
-      const sweepFilterRef = useRef<{ types: string[] | null; categories: string[] | null } | null>(null);
+      // every other read (newer page, around a message, latest) and every live or swept message
+      // passes the same filter (ENG-58774). `null` = no filter.
+      const sweepFilterRef = useRef<MessageListFilter | null>(null);
+      /**
+       * The filter for the list's extra reads (newer page, around a message, first unread): the
+       * integrator builder's own when there is one, else the list's, the kit defaults filling gaps.
+       */
+      const readFilter = (): MessageListFilter | null =>
+        readFilterFor(sweepFilterRef.current, !!messageRequestBuilder, {
+          types: ChatConfigurator.dataSource.getAllMessageTypes(),
+          categories: ChatConfigurator.dataSource.getAllMessageCategories(),
+        });
 
       useLayoutEffect(() => {
         // For agent chats (non-thread), don't set up message request builder
@@ -1232,6 +1252,22 @@ export const CometChatMessageList = memo(
       const [newMessageIndicatorId, setNewMessageIndicatorId] = useState<string | null>(null);
       // State to track if user has manually marked messages as unread
       const [hasManuallyMarkedUnread, setHasManuallyMarkedUnread] = useState<boolean>(false);
+      // The current value for reads started from an older render's closure (the mount effect, a
+      // memoized callback): a first-page mark must not undo the user's own "mark as unread".
+      const hasManuallyMarkedUnreadRef = useRef(false);
+      hasManuallyMarkedUnreadRef.current = hasManuallyMarkedUnread;
+      // Set once this mount's chat has opened (its first page or its anchored window shown). Later
+      // reads that empty and refill the list (a gap rebuild, "scroll to latest") are not an opening.
+      const chatOpenedRef = useRef(false);
+      // Bumped when the list unmounts or its chat changes: an empty first page's conversation lookup
+      // started for the chat left behind must not mark anything read when it answers (ENG-58774).
+      const chatLookupGenRef = useRef(0);
+      useEffect(
+        () => () => {
+          chatLookupGenRef.current++;
+        },
+        [user?.getUid(), group?.getGuid()]
+      );
       const [messageInfo, setMessageInfo] = useState(false);
       const [showReportDialog, setShowReportDialog] = useState(false);
       const [ongoingCallView, setOngoingCallView] = useState(null);
@@ -1330,6 +1366,10 @@ export const CometChatMessageList = memo(
       // A read the kit starts by itself (cache reset, the reload after a reconnect) is quiet over rows
       // when it fails with a real error (D84 rule 5). Consumed by the next read.
       const quietNextReadRef = useRef(false);
+      // Set when a window opened from search shows nothing and the list falls back to the newest
+      // page: that one read sends no per-message receipts, as the search path leaves them to
+      // viewability (ENG-58774).
+      const searchFallbackReadRef = useRef(false);
       // Bumped on every reconnect and on unmount: a blocked-edge reload waiting for the reads in flight
       // to settle gives up when a newer one (or the unmount) replaces it.
       const edgeReloadTokenRef = useRef(0);
@@ -1389,6 +1429,21 @@ export const CometChatMessageList = memo(
             msgRequestBuilder.current?.setMessageId(0);
             messageRequest.current = msgRequestBuilder.current?.build() || null;
             await getPreviousMessages();
+            // The user asked for the newest end: with start from unread that marks the whole chat
+            // read, as this rebuild's empty-list read did before it became a once-per-mount opening.
+            // Hidden notices newer than the newest row count too. Not after a "mark as unread".
+            const newest = messagesContentListRef.current[0];
+            if (
+              newest &&
+              startFromUnreadMessages &&
+              !navigatedFromSearch &&
+              !parentMessageId &&
+              !hasManuallyMarkedUnreadRef.current &&
+              markConversationRead(rememberIfReadOffline)
+            ) {
+              setUnreadCount(0);
+              CometChatUIEventHandler.emitMessageEvent(MessageEvents.ccMessageRead, { message: newest });
+            }
             setTimeout(() => {
               scrollToBottom();
               setHideScrollToBottomButton(true);
@@ -1418,7 +1473,82 @@ export const CometChatMessageList = memo(
             markUnreadMessageAsRead();
           }, 100);
         }
-      }, [onLoad, hasTargetMessageId]);
+      // user/group: markConversationRead marks the chat shown now, not the one this was created for.
+      }, [onLoad, hasTargetMessageId, startFromUnreadMessages, navigatedFromSearch, parentMessageId, user, group]);
+
+      /** This chat as the SDK names a conversation: the peer's uid or the group's guid, and its type. */
+      const conversationKey = (): { id: string; type: string } | null =>
+        user
+          ? { id: user.getUid(), type: CometChat.RECEIVER_TYPE.USER }
+          : group
+            ? { id: group.getGuid(), type: CometChat.RECEIVER_TYPE.GROUP }
+            : null;
+
+      /** Marks this whole chat read on the server (a bare REST call). False when there is no chat. */
+      const markConversationRead = (onReadError: (e: any) => void): boolean => {
+        const key = conversationKey();
+        if (!key) return false;
+        CometChat.markConversationAsRead(key.id, key.type).catch(onReadError);
+        return true;
+      };
+
+      /**
+       * Takes this mount's opening, once (`chatOpenedRef`): later reads that empty and refill the
+       * list (a gap rebuild, "scroll to latest") are not an opening. Returns whether the opening may
+       * mark the chat read: not after the user marked a message unread, not when opened from search.
+       */
+      const claimChatOpening = (): boolean => {
+        if (chatOpenedRef.current) return false;
+        chatOpenedRef.current = true;
+        return !hasManuallyMarkedUnreadRef.current && !navigatedFromSearch;
+      };
+
+      /**
+       * ENG-58774: opening the chat (its first page) marks the whole conversation read, whatever the
+       * page holds. A page of only hidden messages (group-member notices with
+       * hideGroupActionMessages) loads empty, yet those notices still count as unread on the
+       * server; marking per shown message never cleared them. Not in a thread (it would clear the
+       * whole chat), and only when `claimChatOpening` allows it. An empty page marks only a
+       * conversation that exists and has unread messages (a brand-new chat has nothing to mark).
+       * The per-message read marks still run after it: they are what send senders their receipts.
+       * Returns whether it marked the conversation read and emitted ccMessageRead for the page.
+       */
+      const markChatReadOnOpen = (pageDesc: any[], onReadError: (e: any) => void): boolean => {
+        if (!claimChatOpening() || parentMessageId) return false;
+        const key = conversationKey();
+        if (!key) return false;
+        // Other components (the conversation list's badge) clear on ccMessageRead, which needs a real
+        // message of this chat. An empty page has none shown: the conversation's last message is one.
+        const newest = pageDesc[0];
+        if (newest) {
+          markConversationRead(onReadError);
+          setUnreadCount(0);
+          CometChatUIEventHandler.emitMessageEvent(MessageEvents.ccMessageRead, { message: newest });
+          return true;
+        }
+        const lookupGen = chatLookupGenRef.current;
+        getConversationIfExists(key.id, key.type)
+          .then((conversation) => {
+            // The list unmounted or changed chat while the lookup ran: nothing to mark.
+            if (lookupGen !== chatLookupGenRef.current) return;
+            // A "mark as unread" made while the lookup ran wins.
+            if (hasManuallyMarkedUnreadRef.current) return;
+            if (!conversation || !(conversation.getUnreadMessageCount?.() > 0)) return;
+            markConversationRead(onReadError);
+            setUnreadCount(0);
+            const last = conversation.getLastMessage?.();
+            if (last) CometChatUIEventHandler.emitMessageEvent(MessageEvents.ccMessageRead, { message: last });
+          })
+          // The lookup failed (not the "no conversation" answer): mark it read as if it had unread.
+          .catch(() => {
+            if (lookupGen !== chatLookupGenRef.current) return;
+            if (hasManuallyMarkedUnreadRef.current) return;
+            markConversationRead(onReadError);
+            setUnreadCount(0);
+          });
+        return false;
+      };
+      const logReadError = (e: any) => console.log("Error marking conversation as read", e);
 
       const getPreviousMessages = async () => {
         const quietRead = quietNextReadRef.current; // a read the kit starts by itself
@@ -1436,6 +1566,8 @@ export const CometChatMessageList = memo(
         // A jump (getMessagesAroundId) replaces the window this read was asked for: the read's
         // answer is then dropped, and the jump owns the loading flags.
         const readGen = jumpGenRef.current;
+        const fromSearchFallback = searchFallbackReadRef.current; // this read is the search fallback's
+        searchFallbackReadRef.current = false;
         // For agent chats with no conversation loaded, don't fetch previous messages
         if (isAgenticUser && !parentMessageId && !agenticParentMessageIdRef.current) {
           return;
@@ -1473,7 +1605,7 @@ export const CometChatMessageList = memo(
         if (readGen !== jumpGenRef.current) return; // a jump began while the scope was fetched
         // Offline: gate read once for this read. ON → two-phase; OFF → today's fetch below.
         if (isOfflineOn() && messageRequest.current) {
-          return getPreviousMessagesOffline(messageRequest.current, quietRead);
+          return getPreviousMessagesOffline(messageRequest.current, quietRead, fromSearchFallback);
         }
         failStrandedOfflineSends();
         return messageRequest.current
@@ -1549,17 +1681,11 @@ export const CometChatMessageList = memo(
               // Only mark conversation as read on initial load.
               // If we do this on every fetch (pagination), it would reset the unread count
               // even if the user manually marked a message as unread.
-              if (messagesContentListRef.current.length === 0 && !navigatedFromSearch) {
+              // Once per mount, like markChatReadOnOpen: a later rebuild of the list is not an opening.
+              // Not in a thread: the mark is conversation-wide, and a thread's open must not clear the parent chat.
+              if (messagesContentListRef.current.length === 0 && claimChatOpening() && !parentMessageId) {
                 // Mark entire conversation as read — clears unread count on server
-                if (user) {
-                  CometChat.markConversationAsRead(user.getUid(), CometChat.RECEIVER_TYPE.USER).catch((e) => {
-                    console.log("Error marking user conversation as read", e);
-                  });
-                } else if (group) {
-                  CometChat.markConversationAsRead(group.getGuid(), CometChat.RECEIVER_TYPE.GROUP).catch((e) => {
-                    console.log("Error marking group conversation as read", e);
-                  });
-                }
+                markConversationRead(logReadError);
                 setUnreadCount(0);
                 setNewMessageIndicatorId(null);
                 //emitting event to update read receipts in other components
@@ -1569,7 +1695,12 @@ export const CometChatMessageList = memo(
               }
 
             } else {
-              for (let index = 0; index < previousMessagesFetched.length; index++) {
+              // The first page: the whole conversation is marked read (ENG-58774), even an empty page.
+              const openedRead =
+                messagesContentListRef.current.length === 0 &&
+                markChatReadOnOpen(previousMessagesFetched, logReadError);
+              // A search's newest-page fallback leaves the receipts to viewability, as that search does.
+              for (let index = 0; !fromSearchFallback && index < previousMessagesFetched.length; index++) {
                  const message=previousMessagesFetched[index];
                   CometChat.markAsRead(message).catch((error: any) => {
                     console.log("Error marking message as read", error);
@@ -1582,7 +1713,7 @@ export const CometChatMessageList = memo(
                   CometChat.markAsRead(message).catch((error: any) => {
                     console.log("Error marking message as read", error);
                   });
-                  if (index == 0)
+                  if (index == 0 && !openedRead) // already emitted by markChatReadOnOpen
                     CometChatUIEventHandler.emitMessageEvent(MessageEvents.ccMessageRead, {
                       message,
                     });
@@ -1600,18 +1731,22 @@ export const CometChatMessageList = memo(
               }
             );
             if (previousMessagesFetched.length > 0) {
-              // For agentic users, deduplicate across batches to prevent duplicate keys
-              if (isAgenticUser && messagesContentListRef.current.length > 0) {
-                const existingIds = new Set(
-                  messagesContentListRef.current.map((msg) =>
-                    Number(typeof msg.getId === 'function' ? msg.getId() : (msg as any)?.id)
-                  )
-                );
-                previousMessagesFetched = previousMessagesFetched.filter((msg) => {
-                  const msgId = Number(typeof msg.getId === 'function' ? msg.getId() : (msg as any)?.id);
-                  return !msgId || !existingIds.has(msgId);
-                });
-              }
+              // Never merge a page blind. This used to be gated on `isAgenticUser`, on the
+              // assumption that only a `withParent` fetch could hand back a message the list
+              // already held. It is not: any re-fetch whose cursor is back at the newest
+              // message returns a page this list already has, and concatenating it appends
+              // every one of those messages a SECOND time — `keyExtractor` then hands React
+              // two rows with the same key, and every bubble on screen, call bubbles
+              // included, is drawn twice. Device-observed (5 Nov 2026): 30 rows became 60
+              // and then 90. The identity used is the same `id` OR `muid` that
+              // `addToMessageList` de-duplicates on, so a fetched message also replaces
+              // nothing and drops nothing that the live insert path would have matched —
+              // notably a hand-built `CometChat.Call`, whose only identity while the call is
+              // still local is its `muid`.
+              previousMessagesFetched = withoutMessagesAlreadyInList(
+                previousMessagesFetched,
+                messagesContentListRef.current
+              );
               if (previousMessagesFetched.length > 0) {
                 // These came from a FETCH, so each already carries the server's
                 // threadSubscribed answer on itself — parent and replies alike (§5.7).
@@ -1707,7 +1842,7 @@ export const CometChatMessageList = memo(
        * Today's first-page side effects (active-chat event, read marks, unread indicator), run once
        * per ON-path read: with the server page, or with the cached rows when the read ended offline.
        */
-      const runOfflinePageEffects = (pageDesc: any[], isInitialLoad: boolean) => {
+      const runOfflinePageEffects = (pageDesc: any[], isInitialLoad: boolean, fromSearchFallback = false) => {
         if (isInitialLoad && (pageDesc.length > 0 || !parentMessageId)) {
           CometChatUIEventHandler.emitMessageEvent(MessageEvents.ccActiveChatChanged, {
             message: pageDesc[0],
@@ -1726,24 +1861,24 @@ export const CometChatMessageList = memo(
             const msgId = safeGetId(oldestMessage);
             if (msgId !== undefined) setNewMessageIndicatorId(String(msgId));
           }
-          if (isInitialLoad && !navigatedFromSearch) {
-            if (user) {
-              CometChat.markConversationAsRead(user.getUid(), CometChat.RECEIVER_TYPE.USER).catch(rememberIfReadOffline);
-            } else if (group) {
-              CometChat.markConversationAsRead(group.getGuid(), CometChat.RECEIVER_TYPE.GROUP).catch(rememberIfReadOffline);
-            }
+          // Not in a thread: the mark is conversation-wide (as markChatReadOnOpen).
+          if (isInitialLoad && claimChatOpening() && !parentMessageId) {
+            markConversationRead(rememberIfReadOffline);
             setUnreadCount(0);
             setNewMessageIndicatorId(null);
             CometChatUIEventHandler.emitMessageEvent(MessageEvents.ccMessageRead, { message: pageDesc[0] });
           }
           return;
         }
-        for (let index = 0; index < pageDesc.length; index++) {
+        // The first page: the whole conversation is marked read (ENG-58774), even an empty page.
+        const openedRead = isInitialLoad && markChatReadOnOpen(pageDesc, rememberIfReadOffline);
+        // A search's newest-page fallback leaves the receipts to viewability, as that search does.
+        for (let index = 0; !fromSearchFallback && index < pageDesc.length; index++) {
           const message = pageDesc[index];
           if (!message || isOfflineUnsent(message) || message.getReadAt?.()) break;
           if (loggedInUser.current?.getUid() === message.getSender?.()?.getUid()) break;
           CometChat.markAsRead(message).catch(rememberIfReadOffline);
-          if (index === 0) CometChatUIEventHandler.emitMessageEvent(MessageEvents.ccMessageRead, { message });
+          if (index === 0 && !openedRead) CometChatUIEventHandler.emitMessageEvent(MessageEvents.ccMessageRead, { message });
         }
       };
 
@@ -1752,7 +1887,11 @@ export const CometChatMessageList = memo(
        * replaces the same slice in place. Only an empty server page ends history (BEH-READ-09b);
        * an offline read past the cache keeps what is shown and offers "Connect to load more".
        */
-      const getPreviousMessagesOffline = (request: CometChat.MessagesRequest, quietRead = false) => {
+      const getPreviousMessagesOffline = (
+        request: CometChat.MessagesRequest,
+        quietRead = false,
+        fromSearchFallback = false
+      ) => {
         offlinePathUsedRef.current = true;
         olderReadSeqRef.current++;
         const opGen = listOpGenRef.current;
@@ -1803,7 +1942,7 @@ export const CometChatMessageList = memo(
               offlineFooterRetryableRef.current = false;
               if (!effectsRun) {
                 effectsRun = true;
-                runOfflinePageEffects([...page].reverse(), isInitialLoad);
+                runOfflinePageEffects([...page].reverse(), isInitialLoad, fromSearchFallback);
               }
               finishLoad();
             },
@@ -1832,7 +1971,7 @@ export const CometChatMessageList = memo(
                 offlineFooterRetryableRef.current = sdkConnected() === true;
                 if (!effectsRun && isInitialLoad && cachedDesc.length > 0) {
                   effectsRun = true;
-                  runOfflinePageEffects(cachedDesc, isInitialLoad);
+                  runOfflinePageEffects(cachedDesc, isInitialLoad, fromSearchFallback);
                 }
                 finishLoad();
                 return;
@@ -2003,13 +2142,7 @@ export const CometChatMessageList = memo(
        * Keeps the server's `action`/`message` record of an edit or delete (BEH-SYNC-25/31) out of the
        * list; the edited or deleted original (a normal message) still updates in place.
        */
-      const sweptRowAccepted = (m: any): boolean => {
-        const filter = sweepFilterRef.current;
-        if (!filter) return true;
-        if (filter.types && !filter.types.includes(m?.getType?.())) return false;
-        if (filter.categories && !filter.categories.includes(m?.getCategory?.())) return false;
-        return true;
-      };
+      const sweptRowAccepted = (m: any): boolean => isAcceptedByFilter(sweepFilterRef.current, m);
 
       /** A message the SDK's sweep delivered (`source === "SYNC"`): sorted insert, no sound/+1/receipt. */
       const insertSyncedMessage = (message: any) => {
@@ -2311,7 +2444,7 @@ export const CometChatMessageList = memo(
         // The jump replaces the window: a page read already in flight (older or newer) belongs to
         // the window being left and must not land in the jumped-to one. Its callbacks are dropped
         // (generation), so its loading flags are released here instead.
-        jumpGenRef.current++;
+        const thisJumpGen = ++jumpGenRef.current; // a later jump bumps it: this one no longer owns the list
         listOpGenRef.current++;
         loadingPrevMessagesRef.current = false;
         loadingMessagesRef.current = false;
@@ -2320,6 +2453,11 @@ export const CometChatMessageList = memo(
         setOfflineNewerBlocked(false); // the window being left owned that edge
         aroundReachedNewestRef.current = false;
         const aroundIdOffline = isOfflineOn(); // gate read once for this jump
+        let openNewestInstead = false; // set when the window would show nothing (ENG-58774)
+        // What this jump's paints pointed the list at: a later paint (the server's, offline) that
+        // drops that row retargets it to the new first shown successor.
+        let paintedScrollId: string | null = null;
+        let paintedMarkerId: string | null = null;
         // Offline ON only (UIK-GATE-02/03): its phased paint is what leaves the list unpositioned
         // while paging and live messages run. With offline off the around read is today's, untouched.
         if (aroundIdOffline) beginPositioning();
@@ -2345,13 +2483,15 @@ export const CometChatMessageList = memo(
           // Create request builder for next messages (messages after the target).
           // Same types/categories filter as the main list: without it the server also returns
           // the hidden edit/delete records (category "action", type "message"), which no
-          // template renders, so each one became an empty padded row after the jump.
+          // template renders, so each one became an empty padded row after the jump. ENG-58774:
+          // the list's own filter, so hidden group-member notices stay out too.
           const buildNextMessagesRequest = () => {
-            let nextMessagesRequest = new CometChat.MessagesRequestBuilder()
-              .setLimit(AROUND_NEXT_PAGE_LIMIT)
-              .setMessageId(targetMessageId)
-              .setTypes(ChatConfigurator.dataSource.getAllMessageTypes())
-              .setCategories(ChatConfigurator.dataSource.getAllMessageCategories());
+            let nextMessagesRequest = applyFilterToRequest(
+              new CometChat.MessagesRequestBuilder()
+                .setLimit(AROUND_NEXT_PAGE_LIMIT)
+                .setMessageId(targetMessageId),
+              readFilter()
+            );
 
             if (user) {
               nextMessagesRequest = nextMessagesRequest.setUID(user.getUid());
@@ -2379,14 +2519,33 @@ export const CometChatMessageList = memo(
 
           // Show the anchored window (target + the page after it). `firstPaint` is false only for
           // the offline path's server repaint over its cached paint: the one-time work (search
-          // unread lookup, scroll target) is not repeated.
-          const presentAroundPage = (targetMessage: any, nextMessages: any[], firstPaint: boolean) => {
+          // unread lookup, scroll target) is not repeated. `final` is false on the offline
+          // path, which decides after both reads ended which paint was the last.
+          const presentAroundPage = (
+            targetMessage: any,
+            rawNextMessages: any[],
+            firstPaint: boolean,
+            final = true
+          ) => {
+            // ENG-58774: only what the list would load. The target (the last message read, for
+            // start-from-unread) can be one the filter hides, such as a group-member notice.
+            const filter = sweepFilterRef.current;
+            const shownTarget = isAcceptedByFilter(filter, targetMessage) ? targetMessage : null;
+            const nextMessages = rawNextMessages.filter((m) => isAcceptedByFilter(filter, m));
+            if (!shownTarget && nextMessages.length === 0) {
+              // Nothing of this window would show: open on the newest page instead, at the bottom,
+              // with no "New messages" line (once the jump has let go of the list, below).
+              if (final) openNewestInstead = true;
+              return false;
+            }
             // Combine messages: previous (reversed) + target + next
             const allMessages = [
               // ...previousMessages,
-              targetMessage,
+              ...(shownTarget ? [shownTarget] : []),
               ...nextMessages
             ].reverse();
+            // The row to scroll to: the target when it shows, else the first message after it.
+            const scrollId: string = shownTarget ? messageId : String(nextMessages[0].getId());
 
             // Remove duplicates and sort by timestamp (newest at top for FlatList)
             const uniqueMessages = allMessages
@@ -2398,6 +2557,7 @@ export const CometChatMessageList = memo(
             if (uniqueMessages.length > 0) {
               // Check if this is the initial load using ref to ensure fresh state
               const isInitialLoad = messagesContentListRef.current.length === 0;
+              chatOpenedRef.current = true; // the anchored window is this mount's opening
               messagesContentListRef.current = uniqueMessages;
               setMessagesList(uniqueMessages);
               onLoad && onLoad([...uniqueMessages].reverse());
@@ -2412,23 +2572,14 @@ export const CometChatMessageList = memo(
               if (startFromUnreadMessages && isInitialLoad && !navigatedFromSearch && !goToMessageId) {
                 shouldSuppressHighlightRef.current = true;
                 // Mark entire conversation as read — clears unread count on server
-                if (user) {
-                  CometChat.markConversationAsRead(user.getUid(), CometChat.RECEIVER_TYPE.USER).catch((e) => {
-                    console.log("Error marking user conversation as read", e);
-                  });
-                } else if (group) {
-                  CometChat.markConversationAsRead(group.getGuid(), CometChat.RECEIVER_TYPE.GROUP).catch((e) => {
-                    console.log("Error marking group conversation as read", e);
-                  });
-                }
+                markConversationRead(logReadError);
                 setUnreadCount(0);
-                // If we have next messages (unread messages), set the indicator on the first one.
-                // Otherwise, fallback to the target message (last read message).
-                if (nextMessages.length > 0) {
-                  setNewMessageIndicatorId(String(nextMessages[0].getId()));
-                } else {
-                  setNewMessageIndicatorId(messageId);
-                }
+                // ENG-58774: the "New messages" line goes on the first unread message shown. With none
+                // shown (every unread one is hidden) there is no line, not one on the last message read.
+                // The list still opens on the last message read when it shows; only a hidden one
+                // moves the scroll to the first message shown after it (set above).
+                paintedMarkerId = nextMessages.length > 0 ? String(nextMessages[0].getId()) : null;
+                setNewMessageIndicatorId(paintedMarkerId);
                 //emitting event to update read receipts in other components
                 CometChatUIEventHandler.emitMessageEvent(MessageEvents.ccMessageRead, {
                   message: uniqueMessages[0],
@@ -2439,14 +2590,10 @@ export const CometChatMessageList = memo(
                 // We fetch the first unread message to place the indicator correctly.
                 const fetchFirstUnread = async () => {
                   try {
-                    const convId = user?.getUid() ?? group?.getGuid();
-                    const conversationType = user
-                      ? CometChat.RECEIVER_TYPE.USER
-                      : CometChat.RECEIVER_TYPE.GROUP;
+                    const key = conversationKey();
+                    if (!key) return;
 
-                    if (!convId) return;
-
-                    const conversation = await getConversationIfExists(convId, conversationType);
+                    const conversation = await getConversationIfExists(key.id, key.type);
                     if (!conversation) return;
                     const unreadCount = conversation.getUnreadMessageCount();
                     setUnreadCount(unreadCount);
@@ -2457,11 +2604,12 @@ export const CometChatMessageList = memo(
                       if (lastReadMsgId) {
                         // Filtered like the main list, so the "New messages" marker lands on the
                         // first unread message that is actually shown, not on a hidden edit/delete record.
-                        let request = new CometChat.MessagesRequestBuilder()
-                          .setLimit(1)
-                          .setMessageId(Number(lastReadMsgId))
-                          .setTypes(ChatConfigurator.dataSource.getAllMessageTypes())
-                          .setCategories(ChatConfigurator.dataSource.getAllMessageCategories());
+                        let request = applyFilterToRequest(
+                          new CometChat.MessagesRequestBuilder()
+                            .setLimit(1)
+                            .setMessageId(Number(lastReadMsgId)),
+                          readFilter()
+                        );
 
                         if (user) request = request.setUID(user.getUid());
                         if (group) request = request.setGUID(group.getGuid());
@@ -2492,9 +2640,27 @@ export const CometChatMessageList = memo(
               // console.log(`Setting scroll target to message: ${messageId}`);
               if (firstPaint) {
                 scrollTargetPendingRef.current = true;
-                setScrollTargetId(messageId);
+                // A hidden target: the list opens on the next message shown, which is not the one
+                // asked for, so it is not highlighted as if it were.
+                if (!shownTarget) shouldSuppressHighlightRef.current = true;
+                paintedScrollId = scrollId;
+                setScrollTargetId(scrollId);
+              } else {
+                // A repaint (the server's after the cached rows): the rows it replaced may have held
+                // the row the scroll or the "New messages" line was aimed at (a hidden target's first
+                // shown successor). Aim both at what is shown now, or the scroll would chase a vanished row.
+                const shownIds = new Set(uniqueMessages.map((m) => String(m.getId())));
+                if (paintedScrollId !== null && scrollTargetPendingRef.current && !shownIds.has(paintedScrollId)) {
+                  paintedScrollId = scrollId;
+                  setScrollTargetId(scrollId);
+                }
+                if (paintedMarkerId !== null && !shownIds.has(paintedMarkerId)) {
+                  paintedMarkerId = nextMessages.length > 0 ? String(nextMessages[0].getId()) : null;
+                  setNewMessageIndicatorId(paintedMarkerId);
+                }
               }
             }
+            return true;
           };
 
           if (aroundIdOffline) {
@@ -2503,6 +2669,7 @@ export const CometChatMessageList = memo(
             const opGen = listOpGenRef.current;
             const hubGen = OfflineHub.getInstance().gen;
             let painted = false;
+            let lastPaintShown = true; // whether the last paint (cached or server) showed any row
             let failure: { error: unknown; notConnected: boolean } | null = null;
             offlinePathUsedRef.current = true;
             await readAroundTwoPhase<any>(
@@ -2512,8 +2679,9 @@ export const CometChatMessageList = memo(
                 onPaint: (targetMessage, nextMessages, phase) => {
                   // A short page from the server is the chat's newest end; a cached one proves nothing.
                   aroundReachedNewestRef.current = phase === "server" && nextMessages.length < AROUND_NEXT_PAGE_LIMIT;
-                  presentAroundPage(targetMessage, nextMessages, !painted);
-                  painted = true;
+                  // A cached paint that shows nothing leaves the first-paint work to the server paint.
+                  lastPaintShown = presentAroundPage(targetMessage, nextMessages, !painted, false);
+                  if (lastPaintShown) painted = true;
                 },
                 onError: (error, notConnected) => {
                   failure = { error, notConnected };
@@ -2528,6 +2696,10 @@ export const CometChatMessageList = memo(
               () => opGen !== listOpGenRef.current || hubGen !== OfflineHub.getInstance().gen
             );
             if (failure) throw (failure as { error: unknown }).error ?? new Error("message not found");
+            // Whichever paint was the last (the server's, or a cached one kept when the server read
+            // failed) showed nothing: open on the newest page instead, unless the read went stale.
+            const stale = opGen !== listOpGenRef.current || hubGen !== OfflineHub.getInstance().gen;
+            if (!lastPaintShown && !stale) openNewestInstead = true;
             setListState("");
             return;
           }
@@ -2573,6 +2745,32 @@ export const CometChatMessageList = memo(
           fetchingAroundIdRef.current = null;
           // Nothing was painted to scroll to (an empty answer): there is nothing to wait for.
           if (!scrollTargetPendingRef.current) endPositioning();
+          // Only while this jump still owns the list: a later jump's window is not replaced.
+          if (openNewestInstead && jumpGenRef.current === thisJumpGen) {
+            // ENG-58774: the anchored window held only hidden messages. Read the newest page from a
+            // request rebuilt at the newest end, into an emptied list (state too: the ref is
+            // re-synced from state on every render).
+            // Like a jump's start: a read still in flight belongs to the window being left, so its
+            // answer is dropped (generation) and its loading flags are released for the read below.
+            jumpGenRef.current++;
+            listOpGenRef.current++;
+            loadingPrevMessagesRef.current = false;
+            loadingMessagesRef.current = false;
+            setLoadingMessages(false);
+            setBottomLoading(false);
+            setHasTargetMessageId(false);
+            setNavigationLoading(false);
+            // An offline cached paint may have set a scroll target the server answer took away.
+            setScrollTargetId(null);
+            reachedFirstMessage.current = false;
+            messagesContentListRef.current = [];
+            setMessagesList([]);
+            msgRequestBuilder.current?.setMessageId(0);
+            messageRequest.current = msgRequestBuilder.current?.build() || null;
+            searchFallbackReadRef.current = navigatedFromSearch; // the read below sends no receipts
+            endPositioning(); // runs a page deferred meanwhile, from the rebuilt request
+            getPreviousMessages();
+          }
         }
       };
 
@@ -3055,7 +3253,7 @@ export const CometChatMessageList = memo(
         }
 
         return (
-          message.getConversationId() == conversationId.current ||
+          (conversationId.current && message.getConversationId() === conversationId.current) ||
           (message.getSender()?.getUid() === user?.getUid() &&
             message.getReceiverType() == CometChatUiKitConstants.ReceiverTypeConstants.user) ||
           checkMessageInSameConversation(message) ||
@@ -3099,6 +3297,36 @@ export const CometChatMessageList = memo(
         // stamps SYNC, so this never runs with offline off.
         if (isReceived && isSyncDelivered(newMessage)) {
           insertSyncedMessage(newMessage);
+          return;
+        }
+
+        // ENG-58774: a live message the list's filter excludes (a group-member notice with
+        // hideGroupActionMessages, a type an integrator's builder leaves out) never enters the list:
+        // no row, no unread +1, no delivered/read receipt, no sound. A reply in the main list still
+        // goes on to bump its parent's count, and the user's own composed messages always show.
+        if (
+          isLiveMessageFiltered(sweepFilterRef.current, newMessage, {
+            loggedInUid: loggedInUser.current?.getUid?.(),
+            inThread: !!parentMessageId,
+          })
+        ) {
+          // Still marked read when it reached this chat with the reader at its newest end (nothing
+          // held back): else the server's unread count and the conversation list's badge grow
+          // behind an open chat for a message the list never shows. Not after the user marked a
+          // message unread: a message they cannot see must not undo that.
+          if (
+            isReceived &&
+            !hasManuallyMarkedUnreadRef.current &&
+            belongsToThisList(newMessage) &&
+            !positioningRef.current &&
+            temporaryMessageListRef.current.length === 0 &&
+            (isAtBottom() || isNearBottom()) &&
+            newMessage.getSender?.()?.getUid?.() !== loggedInUser.current?.getUid?.()
+          ) {
+            // Quietly: a failed mark on a message the user never saw is not the integrator's error.
+            CometChat.markAsRead(newMessage).catch((e: any) => console.log("Error marking message as read", e));
+            CometChatUIEventHandler.emitMessageEvent(MessageEvents.ccMessageRead, { message: newMessage });
+          }
           return;
         }
 
@@ -3978,18 +4206,9 @@ export const CometChatMessageList = memo(
 
 
                 try {
-                  const convId = user?.getUid() ?? group?.getGuid();
-                  const conversationType = user
-                    ? CometChat.RECEIVER_TYPE.USER
-                    : CometChat.RECEIVER_TYPE.GROUP;
-
-
-                  if (convId && conversationType) {
-
-                    const conversation = await getConversationIfExists(
-                      convId,
-                      conversationType
-                    );
+                  const key = conversationKey();
+                  if (key) {
+                    const conversation = await getConversationIfExists(key.id, key.type);
                     if (conversation && conversation.getUnreadMessageCount() > 0) {
                       setUnreadCount(conversation.getUnreadMessageCount());
                       const lastReadMessageId = conversation.getLastReadMessageId();
@@ -4081,6 +4300,9 @@ export const CometChatMessageList = memo(
         } else {
           messageRequestBuilder.hideReplies(true);
         }
+        // ENG-58774: and the list's filter, so a hidden notice is never taken for the list head.
+        // With no filter the read stays unrestricted, as before.
+        applyFilterToRequest(messageRequestBuilder, sweepFilterRef.current);
 
         messageRequestBuilder
           .build()
@@ -4159,6 +4381,10 @@ export const CometChatMessageList = memo(
           listenerHandlersRef.current.updateMessageReaction(...args);
         const getUpdatedPreviousMessages = () => listenerHandlersRef.current.getUpdatedPreviousMessages();
         const addToMessageList = (...args: any[]) => listenerHandlersRef.current.addToMessageList(...args);
+
+        // Unsubscribers for the VoIP call events subscribed to further down; each hands back
+        // its own, unlike the id-keyed Chat SDK listeners.
+        const voipSubscriptions: Array<() => void> = [];
 
         // AI Assistant listener for agent chats
         if (isAgenticUser && user && (!parentMessageId || (parentMessageId && isAgenticUser))) {
@@ -4440,8 +4666,13 @@ export const CometChatMessageList = memo(
           },
           
           onMessageDeleted: (deletedMessage: any) => {
-            // If the deleted message was unread, decrement the unread count
-            if (!deletedMessage.getReadAt?.() && deletedMessage.getSender()?.getUid() !== loggedInUser.current?.getUid()) {
+            // If the deleted message was unread, decrement the unread count. Not for a message the
+            // list's filter hides: it never added to the count (ENG-58774).
+            if (
+              !deletedMessage.getReadAt?.() &&
+              deletedMessage.getSender()?.getUid() !== loggedInUser.current?.getUid() &&
+              isAcceptedByFilter(sweepFilterRef.current, deletedMessage)
+            ) {
               setUnreadCount(prev => Math.max(0, prev - 1));
             }
             messageEdited(deletedMessage);
@@ -4607,24 +4838,56 @@ export const CometChatMessageList = memo(
           },
         });
 
-        CometChat.addCallListener(
-          callListenerId,
-          new CometChat.CallListener({
-            onIncomingCallReceived: (call: any) => {
-              Platform.OS === "ios" && Keyboard.dismiss();
-              newMessage(call);
-            },
-            onOutgoingCallAccepted: (call: any) => {
-              newMessage(call);
-            },
-            onOutgoingCallRejected: (call: any) => {
-              newMessage(call);
-            },
-            onIncomingCallCancelled: (call: any) => {
-              newMessage(call);
-            },
-          })
-        );
+        // This replaces the Chat SDK `CallListener` whose four handlers all did the same
+        // thing: insert the `CometChat.Call` off the event into this list as a message. Only
+        // the REMOTE side was unique to it — the local user's own calls already reach this
+        // list through the `ccCallInitiated` / `ccOutgoingCall` / `ccCallAccepted` /
+        // `ccCallRejected` / `ccCallEnded` UI events subscribed to just below, which are
+        // untouched — so what is subscribed to here is a call ringing on this device, and that
+        // call ending.
+        //
+        // A VoIP event carries a flat `PNCallInfo`, not a `CometChat.Call`; the shared helper
+        // hydrates it into one, because `newMessage` reads a message's sender, parent id and
+        // category to decide whether and where it belongs.
+        if (PushPackage.isVoipPackageInstalled) {
+          const voip = PushPackage.CometChatVoipNotifications;
+          try {
+            // Replaces `onIncomingCallReceived`, keyboard dismissal included.
+            voipSubscriptions.push(
+              voip.onCallRinging((info: PNCallInfoLike) => {
+                // Remembered so the end event below — which carries a session id, a reason and
+                // at most the raw `callAction`, but no caller — can still be turned into a
+                // call bubble.
+                rememberCall(info);
+                const call = buildCallFromPNCallInfo(info, {
+                  loggedInUser: loggedInUser.current,
+                });
+                if (!call) return;
+                Platform.OS === "ios" && Keyboard.dismiss();
+                newMessage(call);
+              })
+            );
+
+            // Replaces `onIncomingCallCancelled`, and covers rather more: this fires for a
+            // ringing call cancelled, declined, ended or rung out, so the bubble carries the
+            // right call status in each case rather than only on a cancel.
+            voipSubscriptions.push(
+              voip.onCallEnded((event: PNCallLifecycleEventLike) => {
+                const info = recallCall(event?.sessionId);
+                if (!info) return;
+                const call = buildCallFromPNCallInfo(info, {
+                  loggedInUser: loggedInUser.current,
+                  status: callStatusFromEndEvent(event),
+                });
+                if (call) newMessage(call);
+              })
+            );
+          } catch (e) {
+            // A voip package without these events. The list then does not insert a bubble for
+            // a remote call, which is what it did before the VoIP packages existed.
+            console.log("[CometChatMessageList] could not subscribe to the VoIP call events", e);
+          }
+        }
 
         CometChatUIEventHandler.addCallListener(callEventListener, {
           ccCallInitiated: ({ call }: any) => {
@@ -4711,7 +4974,15 @@ export const CometChatMessageList = memo(
           CometChatUIEventHandler.removeCallListener(callEventListener);
 
           CometChat.removeGroupListener(groupListenerId);
-          CometChat.removeCallListener(callListenerId);
+          // Leaving these attached would leak one per mount, and a stale handler would insert
+          // a call bubble into a list that is no longer on screen.
+          voipSubscriptions.forEach((off) => {
+            try {
+              off();
+            } catch (e) {
+              // already gone
+            }
+          });
           CometChat.removeConnectionListener(connectionListenerId);
           if (isAgenticUser) {
             CometChat.removeAIAssistantListener(streamListenerId);
@@ -6487,11 +6758,10 @@ export const CometChatMessageList = memo(
         try {
           // Filtered like the main list (see getMessagesAroundId): scrolling down after a jump
           // must not pull in hidden edit/delete records as empty rows either.
-          let nextMessagesRequest = new CometChat.MessagesRequestBuilder()
-            .setLimit(30)
-            .setMessageId(newestMessageId)
-            .setTypes(ChatConfigurator.dataSource.getAllMessageTypes())
-            .setCategories(ChatConfigurator.dataSource.getAllMessageCategories());
+          let nextMessagesRequest = applyFilterToRequest(
+            new CometChat.MessagesRequestBuilder().setLimit(30).setMessageId(newestMessageId),
+            readFilter()
+          );
 
           if (user) {
             nextMessagesRequest = nextMessagesRequest.setUID(user.getUid());

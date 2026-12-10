@@ -1,6 +1,6 @@
 {
   "name": "sample-app-with-push-notifications",
-  "version": "5.7.0",
+  "version": "5.8.0",
   "private": true,
   "scripts": {
     "android": "react-native run-android",
@@ -10,10 +10,11 @@
     "test": "jest"
   },
   "dependencies": {
-    "@cometchat/calls-sdk-react-native": "^4.4.0",
-    "@cometchat/chat-sdk-react-native": "^4.2.1",
-    "@cometchat/chat-uikit-react-native": "^5.7.0",
-    "@cometchat/push-notifications-react-native": "^1.0.0",
+    "@cometchat/calls-sdk-react-native": "^5.1.0",
+    "@cometchat/chat-sdk-react-native": "^4.3.0",
+    "@cometchat/chat-uikit-react-native": "^5.8.0",
+    "@cometchat/push-notifications-react-native": "^2.0.1",
+    "@cometchat/push-notifications-voip-react-native": "^2.0.1",
     "@op-engineering/op-sqlite": "^19.0.3",
     "@react-native-async-storage/async-storage": "^2.2.0",
     "@react-native-clipboard/clipboard": "^1.16.3",
@@ -34,12 +35,14 @@
     "react-native-device-info": "^14.1.1",
     "react-native-gesture-handler": "^2.33.0",
     "react-native-localize": "^3.7.2",
+    "react-native-performance": "^5.1.2",
     "react-native-safe-area-context": "^5.10.0",
     "react-native-screens": "^4.28.0",
     "react-native-svg": "^15.15.5",
+    "react-native-url-polyfill": "^2.0.0",
     "react-native-video": "^6.19.3",
     "react-native-vision-camera": "^4.7.3",
-    "react-native-webrtc": "^124.0.8",
+    "react-native-webrtc": "^155.0.1",
     "zustand": "^5.0.8"
   },
   "devDependencies": {

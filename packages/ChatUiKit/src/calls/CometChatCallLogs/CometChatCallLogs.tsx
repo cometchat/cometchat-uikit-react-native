@@ -15,6 +15,9 @@ import { CallTypeConstants } from "../../shared/constants/UIKitConstants";
 import { CometChatUIEventHandler } from "../../shared/events/CometChatUIEventHandler/CometChatUIEventHandler";
 import { CallUIEvents } from "../CallEvents";
 import { CallingPackage } from "../CallingPackage";
+import { buildGroupMeetingMessage, CallInitiationUtils, groupCallOfflineRefusal } from "../CallInitiation";
+import { isQuietRejection } from "../../shared/offline/send";
+import { CometChatUIKit } from "../../shared/CometChatUiKit/CometChatUIKit";
 import { CallUtils } from "../CallUtils";
 import { CometChatOutgoingCall, CometChatOutgoingCallInterface } from "../CometChatOutgoingCall";
 import { BackIcon } from "./resources";
@@ -33,7 +36,6 @@ import { useCometChatTranslation, useLocalizedDate, LocalizedDateHelper } from "
 import { LayoutDirectionContext, directionStyle, useComponentLayoutDirection, TEXT_START } from "../../shared/helper/layoutDirection";
 import { stripBidiControls } from "../../shared/helper/textDirection";
 
-const listenerId = "callEventListener_" + Date.now() + "_" + (++__listenerIdCounter);
 const CometChatCalls = CallingPackage.CometChatCalls;
 
 /**
@@ -158,8 +160,17 @@ export const CometChatCallLogs = (props: CometChatCallLogsConfigurationInterface
   }, [theme, style]);
 
   const loggedInUser = useRef<CometChat.User>(undefined);
+  // This instance's name on the UI event bus, minted once PER INSTANCE. A module-scoped id is
+  // shared by every mounted copy, and the bus replaces and removes listeners by name — so one
+  // copy unmounting deleted every other copy's `ccCallRejected` / `ccCallEnded` handler. Same
+  // fix as CometChatCallButtons.
+  const [listenerId] = useState(
+    () => "callEventListener_" + Date.now() + "_" + ++__listenerIdCounter
+  );
   const callLogRequestBuilderRef = useRef<any>(undefined);
   const outGoingCall = useRef<CometChat.Call | CometChat.CustomMessage>(undefined);
+  /** A group meeting message is being sent: a second press would send a second meeting. */
+  const groupSendInFlight = useRef(false);
 
   // State for tooltip functionality
   const [tooltipVisible, setTooltipVisible] = useState<boolean>(false);
@@ -278,16 +289,12 @@ export const CometChatCallLogs = (props: CometChatCallLogsConfigurationInterface
         onError && onError(e);
       });
 
-    // Listener for outgoing call rejection
-    CometChat.addCallListener(
-      listenerId,
-      new CometChat.CallListener({
-        onOutgoingCallRejected: (call: CometChat.Call) => {
-          setShowOutgoingCallScreen(false);
-          outGoingCall.current = undefined;
-        },
-      })
-    );
+    // The Chat SDK `onOutgoingCallRejected` listener that used to be here is gone with the
+    // rest of the deprecated calling API. Its one job — closing the outgoing call screen when
+    // the callee declines — now reaches this component as the `ccCallRejected` UI event below,
+    // emitted by CometChatOutgoingCall, which is signalling-joined to the call's own session.
+    // That handler was already here for a cancel and does exactly the same two things, so
+    // nothing new is needed; see CometChatOutgoingCall.onRemoteEnded for how prompt it is.
 
     // UI event listener for call rejection and call end
     CometChatUIEventHandler.addCallListener(listenerId, {
@@ -303,7 +310,6 @@ export const CometChatCallLogs = (props: CometChatCallLogsConfigurationInterface
 
     return () => {
       // Cleanup call listeners when component unmounts
-      CometChat.removeCallListener(listenerId);
       CometChatUIEventHandler.removeCallListener(listenerId);
     };
   }, []);
@@ -322,47 +328,127 @@ export const CometChatCallLogs = (props: CometChatCallLogsConfigurationInterface
             ? call.getReceiver()
             : call?.getInitiator()
           : undefined;
-      let group =
-        call?.getReceiverType() == "group"
-          ? loggedInUser.current?.getUid() === call?.getInitiator()?.getUid()
-            ? call.getReceiver()
-            : call?.getInitiator()
-          : undefined;
-
-      var receiverID = user ? user.getUid() : group ? group.getGuid() : undefined;
       var callType = type;
-      var receiverType = user
-        ? CometChat.RECEIVER_TYPE.USER
-        : group
-          ? CometChat.RECEIVER_TYPE.GROUP
-          : undefined;
+
+      // A GROUP call is a meeting, exactly as CometChatCallButtons starts one: the shared
+      // `meeting` message whose session id is the guid, never `initiateCall` — that placed a
+      // RINGING group call. The outgoing screen hands a meeting straight over to the call, and
+      // the ccCallEnded it emits on leaving closes it below.
+      //
+      // The group is always the log's RECEIVER, whoever started the call (the initiator of a
+      // call someone else started is a person, not the group). It is a Calls SDK `CallGroup`
+      // (getGuid / getName / getIcon), so it is poured into a Chat SDK Group for the message.
+      if (call?.getReceiverType() == "group") {
+        const callGroup = call?.getReceiver?.();
+        const guid = callGroup?.getGuid?.();
+        if (!guid) return;
+        // Never queue a group call invite while offline, exactly as CometChatCallButtons
+        // refuses it (ENG-57334; see groupCallOfflineRefusal). Before the in-flight guard, so an
+        // offline press is reported even while a queued send keeps the guard set.
+        const offlineError = groupCallOfflineRefusal();
+        if (offlineError) {
+          CometChatUIEventHandler.emitCallEvent(CallUIEvents.ccCallFailed, { error: offlineError });
+          onError && onError(offlineError);
+          return;
+        }
+        if (groupSendInFlight.current) return;
+        let group: CometChat.Group;
+        if (callGroup instanceof CometChat.Group) {
+          group = callGroup;
+        } else {
+          group = new CometChat.Group(guid, callGroup?.getName?.() ?? "");
+          if (callGroup?.getIcon?.()) group.setIcon(callGroup.getIcon());
+        }
+        groupSendInFlight.current = true;
+        CometChatUIKit.sendCustomMessage(
+          buildGroupMeetingMessage(group, callType, loggedInUser.current)
+        )
+          .then((res) => {
+            groupSendInFlight.current = false;
+            outGoingCall.current = res as CometChat.CustomMessage;
+            setShowOutgoingCallScreen(true);
+            CometChatUIEventHandler.emitCallEvent(CallUIEvents.ccOutgoingCall, { call: res });
+          })
+          .catch((rej) => {
+            groupSendInFlight.current = false;
+            if (isQuietRejection(rej)) return; // the session ended or the cache was reset: nothing to report
+            console.log("[CometChatCallLogs] could not start the group call", rej);
+            onError && onError(rej);
+          });
+        return;
+      }
+
+      var receiverID = user ? user.getUid() : undefined;
+      var receiverType = user ? CometChat.RECEIVER_TYPE.USER : undefined;
       if (!receiverID || !receiverType) return;
 
-      var callObject = new CometChat.Call(
-        receiverID,
-        callType,
-        receiverType,
-        CometChat.CATEGORY_CALL
-      );
+      // Redial through `CallInitiationUtils.initiateCall` — the same helper CometChatCallButtons
+      // places calls with, so the two cannot drift. They already had: this path set
+      // `sessionType` but never `isPeerCall`, so a 1:1 redialled from here prepared an UNFLAGGED
+      // caller session, whose cancel left the callee's phone ringing until its own 45-second
+      // expiry. The helper owns both settings, the `result.error` check (`initiateCall` never
+      // rejects) and the POJO-to-`CometChat.Call` hydration, and never rejects itself.
+      const onInitiateFailed = (error: any) => {
+        console.log("Call initialization failed with exception:", error);
+        CometChatUIEventHandler.emitCallEvent(CallUIEvents.ccCallFailed, { call });
+        onError && onError(error);
+      };
 
-      CometChat.initiateCall(callObject).then(
-        (initiatedCall) => {
-          outGoingCall.current = initiatedCall;
-          setShowOutgoingCallScreen(true);
-          CometChatUIEventHandler.emitCallEvent(CallUIEvents.ccOutgoingCall, {
-            call: outGoingCall.current,
-          });
-        },
-        (error) => {
-          console.log("Call initialization failed with exception:", error);
-          CometChatUIEventHandler.emitCallEvent(CallUIEvents.ccCallFailed, { call });
-          onError && onError(error);
+      CallInitiationUtils.initiateCall({
+        receiverId: receiverID,
+        receiverType,
+        callType,
+        receiver: user,
+        sender: loggedInUser.current,
+      }).then((outcome) => {
+        if (outcome.kind === "failed") {
+          onInitiateFailed(outcome.error);
+          return;
         }
-      );
+        outGoingCall.current = outcome.call;
+        setShowOutgoingCallScreen(true);
+        CometChatUIEventHandler.emitCallEvent(CallUIEvents.ccOutgoingCall, {
+          call: outGoingCall.current,
+        });
+      });
     } else {
       console.log("Invalid call type.", type);
       return;
     }
+  };
+
+  /**
+   * Withdraw the outgoing call this user redialled — the hang-up on the outgoing call screen.
+   *
+   * The UI is dismissed FIRST, with `ccCallRejected` emitted locally rather than from inside
+   * the request's result. That is RN-BUG-22: emitting only on success left the user stuck on a
+   * dead call screen whenever the request failed. Hanging up is a local action and must not
+   * depend on a network call. Same shape as CometChatCallButtons.cancelOutgoingCall.
+   *
+   * The cancel itself goes through `CallInitiationUtils.endCall` (`endRingingCall`), NOT a bare
+   * `CometChatCalls.endCall`. A ringing caller always holds the session `initiateCall` prepared,
+   * and `endCall` finding it announces into the room and returns `{ error: null }` without making
+   * its request — so this path used to report success, tell the server nothing, and leave the
+   * callee ringing. `endRingingCall` gives the prepared session up and awaits it first.
+   */
+  const cancelOutgoingCall = (call?: CometChat.Call) => {
+    const sessionId = call?.getSessionId?.();
+
+    try {
+      call?.setStatus?.(CometChat.CALL_STATUS.CANCELLED);
+    } catch (e) {
+      // Not a Call model. Nothing local depends on the status.
+    }
+    CometChatUIEventHandler.emitCallEvent(CallUIEvents.ccCallRejected, { call });
+
+    if (!sessionId) return;
+    // Never rejects: the failure comes back as `error` in the result.
+    void CallInitiationUtils.endCall(sessionId, "cancelled").then((result) => {
+      if (result?.error) {
+        console.log("[CometChatCallLogs] endCall(cancelled) failed", result.error);
+        onError && onError(result.error);
+      }
+    });
   };
 
   /**
@@ -372,7 +458,8 @@ export const CometChatCallLogs = (props: CometChatCallLogsConfigurationInterface
     if (onCallIconPress) {
       onCallIconPress(item);
     } else {
-      if (item?.getReceiverType() == "user") {
+      // A group row redials too, as a meeting (see makeCall). It used to be skipped here.
+      if (item?.getReceiverType() == "user" || item?.getReceiverType() == "group") {
         makeCall(item, item.getType());
       }
     }
@@ -645,18 +732,7 @@ export const CometChatCallLogs = (props: CometChatCallLogsConfigurationInterface
       {showOutgoingCallScreen && (
         <CometChatOutgoingCall
           call={outGoingCall.current}
-          onEndCallButtonPressed={(call) => {
-            CometChat.rejectCall(call?.getSessionId(), CometChat.CALL_STATUS.CANCELLED).then(
-              (rejectedCall) => {
-                CometChatUIEventHandler.emitCallEvent(CallUIEvents.ccCallRejected, {
-                  call: rejectedCall,
-                });
-              },
-              (err) => {
-                onError && onError(err);
-              }
-            );
-          }}
+          onEndCallButtonPressed={(call) => cancelOutgoingCall(call)}
           {...outgoingCallConfiguration}
         />
       )}

@@ -316,6 +316,20 @@ export class CallingExtensionDecorator extends DataSourceDecorator {
         : new CometChatCalls.CallSettingsBuilder().setIsAudioOnlyCall(callType === "audio")
     ).setCallEventListener(
       new CometChatCalls.OngoingCallListener({
+        /**
+         * NO `onCallEnded` HERE, and that is deliberate — it was added and is now removed.
+         *
+         * This mount is a GROUP / meeting join, and the SDK gates its empty-roster rule on this
+         * very key: with an `onCallEnded` present it subscribes
+         * `onParticipantListChanged -> length === 0 -> onCallEnded`, which is 1:1 semantics. On a
+         * group call the local user STAYS when the others leave, so handling that here ends a
+         * call they are entitled to remain in. Leaving the key off is what kept a joiner's
+         * session alive while an initiator's was torn down (see `callEndedIsRealEnding`).
+         *
+         * Nothing is lost by its absence: `CometChatOngoingCall` shows its own ended state and
+         * emits this same dismissal itself when the connection really closes, and the in-call
+         * end button still arrives as `onCallEndButtonPressed` below.
+         */
         onCallEndButtonPressed: () => {
           CometChatUIEventHandler.emitCallEvent(CallUIEvents.ccShowOngoingCall, {
             child: null,

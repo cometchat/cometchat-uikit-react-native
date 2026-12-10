@@ -171,6 +171,7 @@
     "CALL_ENDED": "통화 종료됨",
     "CALL_BUSY": "통화 중",
     "CALLING": "전화 거는 중...",
+    "RINGING": "벨이 울리는 중...",
     "ADD": "추가",
     "NO_BANNED_MEMBERS_FOUND": "차단된 멤버를 찾을 수 없습니다",
     "BANNED_MEMBERS": "차단된 멤버",

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, ImageStyle, StyleProp, StyleSheet, Text, TextStyle, TouchableOpacity, View, ViewStyle } from 'react-native';
+import { Image, ImageStyle, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { CometChat } from '@cometchat/chat-sdk-react-native';
 import { CometChatTheme } from '../../../theme/type';
 import { isOfflineUnsent } from '../../offline/identity';
@@ -16,6 +16,7 @@ import { CometChatMediaViewer } from '../CometChatMediaViewer';
 import { CometChatCaptionText } from '../CometChatCaptionText';
 import { isVideoMime } from '../CometChatMediaViewer/mediaViewerUtils';
 import { useLocalVideoThumbnail } from '../../utils/videoThumbnail';
+import { useTapHandlers } from '../../utils/tapGesture';
 import { AdditionalParams } from "../../base/Types";
 
 // ---------------------------------------------------------------------------
@@ -153,13 +154,14 @@ const VideoCell = ({
     requestMediaDownload(attachment);
     onPress?.();
   };
+  // Raw touches, not a Touchable: the message row keeps the touch, so a long-press opens the options.
+  const tap = useTapHandlers(unsupported ? () => onPress?.() : handlePress);
 
   if (unsupported) {
     return (
-      <TouchableOpacity
+      <View
         testID={testID}
-        onPress={onPress}
-        activeOpacity={0.85}
+        {...tap}
         style={[{ flex: 1, aspectRatio, overflow: 'hidden' }, borderStyle, cellStyle]}
         accessibilityRole="button"
         accessibilityLabel={attachment.getName()}
@@ -179,15 +181,14 @@ const VideoCell = ({
             <Text style={[{ ...theme.typography.heading1.bold, color: theme.color.staticWhite, letterSpacing: -0.5 }, overflowTextStyle]}>{`+${overflowCount}`}</Text>
           </View>
         )}
-      </TouchableOpacity>
+      </View>
     );
   }
 
   return (
-    <TouchableOpacity
+    <View
       testID={testID}
-      onPress={handlePress}
-      activeOpacity={0.85}
+      {...tap}
       style={[{ flex: 1, aspectRatio, overflow: 'hidden' }, borderStyle, cellStyle]}
       accessibilityRole="button"
       accessibilityLabel={attachment.getName()}
@@ -262,7 +263,7 @@ const VideoCell = ({
           <Text style={[{ ...theme.typography.heading1.bold, color: theme.color.staticWhite, letterSpacing: -0.5 }, overflowTextStyle]}>{`+${overflowCount}`}</Text>
         </View>
       )}
-    </TouchableOpacity>
+    </View>
   );
 };
 

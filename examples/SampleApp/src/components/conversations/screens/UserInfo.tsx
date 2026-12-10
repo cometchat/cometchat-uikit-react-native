@@ -1,33 +1,27 @@
-import React, {useState, useEffect, useRef, FC} from 'react';
+import React, {useState, useEffect, FC} from 'react';
 import {View, Text, TouchableOpacity, BackHandler} from 'react-native';
 import {
   CometChatAvatar,
   useTheme,
   CometChatUIEventHandler,
-  CallUIEvents,
   CometChatConversationEvents,
   CometChatConfirmDialog,
-  CometChatOutgoingCall,
   useCometChatTranslation,
   getLastSeenTime,
 } from '@cometchat/chat-uikit-react-native';
 import {Icon} from '@cometchat/chat-uikit-react-native';
 import {CometChat} from '@cometchat/chat-sdk-react-native';
-import {permissionUtil} from '@cometchat/chat-uikit-react-native/src/shared/utils/PermissionUtil';
-import {CallTypeConstants, UserStatusConstants} from '@cometchat/chat-uikit-react-native/src/shared/constants/UIKitConstants';
+import {UserStatusConstants} from '@cometchat/chat-uikit-react-native/src/shared/constants/UIKitConstants';
 import { blockUser, unblock } from '../../../utils/helper';
 import {styles} from './UserInfoStyles';
 import ArrowBack from '../../../assets/icons/ArrowBack';
 import Block from '../../../assets/icons/Block';
 import Delete from '../../../assets/icons/Delete';
-import Videocam from '../../../assets/icons/VideoCam';
-import Call from '../../../assets/icons/Call';
 import {StackNavigationProp, StackScreenProps} from '@react-navigation/stack';
 import {
   RootStackParamList,
 } from '../../../navigation/types';
 import {useFocusEffect} from '@react-navigation/native';
-import { useConfig } from '../../../config/store';
 
 
 type ScreenProps = StackScreenProps<RootStackParamList, 'UserInfo'>;
@@ -40,7 +34,6 @@ const UserInfo: FC<Props> = ({route, navigation}) => {
   const {t}= useCometChatTranslation()
   const [userObj, setUserObj] = useState<CometChat.User>(user);
   /** STATES **/
-  const [disableButton, setDisableButton] = useState<boolean>(false);
   const [blocked, setBlocked] = useState<boolean>(false);
 
   // separate modal states
@@ -48,51 +41,11 @@ const UserInfo: FC<Props> = ({route, navigation}) => {
   const [isDeleteModalOpen, setDeleteModalOpen] = useState(false);
 
   const [userStatus, setUserStatus] = useState(userObj.getStatus());
-  const listenerId = useRef<string>('CallListener_' + Date.now());
   const userStatusListenerId = 'user_status_' + new Date().getTime();
-
-  const [callObj, setCallObj] = useState<CometChat.Call>();
-
-  const callType = useRef<string | undefined>(undefined);
-  const oneOnOneVoiceCalling = useConfig(
-    (state) => state.settings.callFeatures.voiceAndVideoCalling.oneOnOneVoiceCalling
-  );
-  const oneOnOneVideoCalling = useConfig(
-    (state) => state.settings.callFeatures.voiceAndVideoCalling.oneOnOneVideoCalling
-  );
 
   useEffect(() => {
     setUserStatus(userObj.getStatus());
     setBlocked(userObj.getBlockedByMe());
-
-    CometChat.addCallListener(
-      listenerId.current,
-      new CometChat.CallListener({
-        onIncomingCallReceived: () => {
-          setDisableButton(true);
-        },
-        onOutgoingCallAccepted: () => {
-          console.log('call accepted');
-        },
-        onOutgoingCallRejected: () => {
-          setDisableButton(false);
-          setCallObj(undefined);
-        },
-        onIncomingCallCancelled: () => {
-          setDisableButton(false);
-        },
-      }),
-    );
-    CometChatUIEventHandler.addCallListener(listenerId.current, {
-      ccCallRejected: () => {
-        setDisableButton(false);
-        setCallObj(undefined);
-      },
-      ccCallEnded: () => {
-        setDisableButton(false);
-        setCallObj(undefined);
-      },
-    });
 
     CometChat.addUserListener(
       userStatusListenerId,
@@ -113,8 +66,6 @@ const UserInfo: FC<Props> = ({route, navigation}) => {
     );
 
     return () => {
-      CometChat.removeCallListener(listenerId.current);
-      CometChatUIEventHandler.removeCallListener(listenerId.current);
       CometChat.removeUserListener(userStatusListenerId);
     };
   }, [userObj]);
@@ -124,53 +75,6 @@ const UserInfo: FC<Props> = ({route, navigation}) => {
     minutesAgo: (minutes: number) =>
       `${minutes} minute${minutes === 1 ? '' : 's'} ago`,
     hoursAgo: (hours: number) => `${hours} hour${hours === 1 ? '' : 's'} ago`,
-  };
-
-  const makeVoiceCall = async (): Promise<void> => {
-    if (disableButton) return;
-    if (!(await permissionUtil.startResourceBasedTask(['mic']))) return;
-    callType.current = CallTypeConstants.audio;
-    makeCall(CallTypeConstants.audio);
-  };
-
-  const makeVideoCall = async (): Promise<void> => {
-    if (disableButton) return;
-    if (!(await permissionUtil.startResourceBasedTask(['mic', 'camera'])))
-      return;
-    callType.current = CallTypeConstants.video;
-    makeCall(CallTypeConstants.video);
-  };
-
-  const makeCall = (type: string): void => {
-    if (type === CallTypeConstants.audio || type === CallTypeConstants.video) {
-      const receiverID = userObj.getUid();
-      const callTypeValue = type;
-      const receiverType = CometChat.RECEIVER_TYPE.USER;
-      if (!receiverID || !receiverType) return;
-
-      const call = new CometChat.Call(
-        receiverID,
-        callTypeValue,
-        receiverType,
-        CometChat.CATEGORY_CALL,
-      );
-
-      CometChat.initiateCall(call).then(
-        initiatedCall => {
-          setCallObj(initiatedCall);
-          setDisableButton(true);
-          CometChatUIEventHandler.emitCallEvent(CallUIEvents.ccOutgoingCall, {
-            call: initiatedCall,
-          });
-        },
-        error => {
-          console.log('Call initialization failed with exception:', error);
-          CometChatUIEventHandler.emitCallEvent(CallUIEvents.ccCallFailed, {
-            call,
-          });
-        },
-      );
-    }
   };
 
   /** BLOCK/UNBLOCK LOGIC **/
@@ -292,54 +196,6 @@ const UserInfo: FC<Props> = ({route, navigation}) => {
           </Text>
         </View>
 
-        {/* Action Boxes */}
-        {(oneOnOneVoiceCalling || oneOnOneVideoCalling) && (
-          <View style={styles.actionsRow}>
-            {oneOnOneVoiceCalling && (
-              <TouchableOpacity
-                style={[
-                  styles.callActionButton,
-                  {borderColor: theme.color.borderDefault},
-                ]}
-                onPress={makeVoiceCall}>
-                <Icon
-                  icon={<Call color={theme.color.primary} height={24} width={24} />}
-                />
-                <Text
-                  style={[
-                    theme.typography.caption1.regular,
-                    styles.mt5Centered,
-                    { color: theme.color.textSecondary },
-                  ]}>
-                  {t('AUDIO_CALL')}
-                </Text>
-              </TouchableOpacity>
-            )}
-
-            {oneOnOneVideoCalling && (
-              <TouchableOpacity
-                style={[
-                  styles.callActionButton,
-                  {borderColor: theme.color.borderDefault},
-                ]}
-                onPress={makeVideoCall}>
-                <Icon
-                  icon={
-                    <Videocam color={theme.color.primary} height={24} width={24} />
-                  }
-                />
-                <Text
-                  style={[
-                    theme.typography.caption1.regular,
-                    styles.mt5Centered,
-                    { color: theme.color.textSecondary },
-                  ]}>
-                  {t('VIDEO_CALL')}
-                </Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        )}
       </View>
 
       {/* Block/Unblock and Delete Chat Buttons */}
@@ -412,33 +268,6 @@ const UserInfo: FC<Props> = ({route, navigation}) => {
         icon={<Delete color={theme.color.error} height={45} width={45} />}
       />
 
-      {callObj && (
-        <CometChatOutgoingCall
-          call={callObj}
-          onEndCallButtonPressed={call => {
-            CometChat.rejectCall(
-              call?.getSessionId(),
-              CometChat.CALL_STATUS.CANCELLED,
-            ).then(
-              rejectedCall => {
-                console.log('🚀 ~ rejectedCall:', rejectedCall);
-                CometChatUIEventHandler.emitCallEvent(
-                  CallUIEvents.ccCallRejected,
-                  {
-                    call: rejectedCall,
-                  },
-                );
-                setCallObj(undefined);
-              },
-              err => {
-                console.log('🚀 ~ err:', err);
-                setCallObj(undefined);
-                // onError && onError(err);
-              },
-            );
-          }}
-        />
-      )}
     </View>
   );
 };

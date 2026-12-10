@@ -173,6 +173,7 @@
     "CALL_ENDED": "Llamada finalizada",
     "CALL_BUSY": "Llamada ocupada",
     "CALLING": "Llamando...",
+    "RINGING": "Sonando...",
     "ADD": "Añadir",
     "NO_BANNED_MEMBERS_FOUND": "No se ha encontrado ningún miembro prohibido",
     "BANNED_MEMBERS": "Miembros prohibidos",

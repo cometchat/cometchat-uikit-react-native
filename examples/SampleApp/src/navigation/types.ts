@@ -1,12 +1,9 @@
 import { NavigatorScreenParams } from '@react-navigation/native';
 import { CometChat } from '@cometchat/chat-sdk-react-native';
 
-export type CallType = 'audio' | 'video';
-
 export type RootStackParamList = {
   Login: undefined;
   BottomTabNavigator: NavigatorScreenParams<BottomTabParamList>;
-  OngoingCallScreen: { sessionId: string; callType?: CallType } | { call: any };
   AppCredentials: undefined;
   SampleUser: undefined;
   Conversation: undefined;
@@ -51,10 +48,6 @@ export type RootStackParamList = {
   ViewMembers: {
     group: CometChat.Group;
   };
-  CallLogs: undefined;
-  CallDetails: {
-    call: any;
-  };
   Users: undefined;
   Groups: undefined;
   SavedMessages: undefined;
@@ -64,7 +57,6 @@ export type RootStackParamList = {
 
 export type BottomTabParamList = {
   Chats: undefined;
-  Calls: undefined;
   Users: undefined;
   Groups: undefined;
 };

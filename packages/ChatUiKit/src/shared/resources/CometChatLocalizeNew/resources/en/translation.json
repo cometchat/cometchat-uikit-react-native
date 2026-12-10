@@ -178,6 +178,7 @@
 	"CALL_ENDED": "Call Ended",
 	"CALL_BUSY": "Call Busy",
 	"CALLING": "Calling...",
+	"RINGING": "Ringing...",
 	"ADD": "Add",
 	"NO_BANNED_MEMBERS_FOUND": "No banned members found",
 	"BANNED_MEMBERS": "Banned Members",

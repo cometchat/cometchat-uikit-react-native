@@ -1,5 +1,5 @@
 import './gesture-handler';
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Platform,
   View,
@@ -10,11 +10,9 @@ import {
 } from 'react-native';
 import {
   CometChatI18nProvider,
-  CometChatIncomingCall,
   CometChatTheme,
   CometChatThemeProvider,
   CometChatUIEventHandler,
-  CometChatUIEvents,
   CometChatUIKit,
   UIKitSettings,
   useTheme,
@@ -36,7 +34,8 @@ import {
 } from './src/utils/rtlSettings';
 import { appTranslations } from './src/utils/appTranslations';
 import { AppConstants } from './src/utils/AppConstants';
-import { setupPushOnLogin } from './src/utils/CometChatPushV2';
+import { setupVoipOnLogin } from './src/utils/CometChatPushVoip';
+import { setupNotificationSyncOnLogin } from './src/utils/CometChatNotificationSync';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useConfig } from './src/config/store';
 import { DeepPartial } from '@cometchat/chat-uikit-react-native/src/shared/helper/types';
@@ -46,10 +45,6 @@ import { createTypography } from './src/utils/themeTypography';
 const listenerId = 'app';
 
 const App = (): React.ReactElement => {
-  const [callReceived, setCallReceived] = useState(false);
-  const incomingCall = useRef<CometChat.Call | CometChat.CustomMessage | null>(
-    null,
-  );
   const [isInitializing, setIsInitializing] = useState(true);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [userLoggedIn, setUserLoggedIn] = useState(false);
@@ -205,108 +200,23 @@ const App = (): React.ReactElement => {
   }, []);
 
   /**
-   * NEW push wiring (@cometchat/push-notifications-react-native). Active while a user is
-   * logged in — a fresh login OR a restored session. The cleanup removes the push handlers
-   * when the user logs out (or App unmounts), so a later login never doubles them.
+   * Push and calling, for as long as someone is logged in — a fresh login OR a restored
+   * session. The cleanup removes the handlers on logout, so a later login never doubles them.
+   * Incoming calls ring through the push packages (CallKit on iOS, the call screen on
+   * Android), not through an in-app listener.
    */
   const pushActive = isLoggedIn || userLoggedIn;
   useEffect(() => {
     if (!pushActive) return;
-    return setupPushOnLogin();
+    return setupVoipOnLogin();
   }, [pushActive]);
 
-  /**
-   * Attach CometChat call listeners to handle incoming, outgoing, and cancelled call events.
-   * Also handles UI events for call end. This is the in-app (foreground / WebSocket)
-   * call ring — the push package owns the background/killed path.
-   */
+  // Edits and deletes never arrive as a push, so a notification already on screen would keep
+  // the original text. Same lifetime as the push wiring above.
   useEffect(() => {
-    // Listener for call events.
-    CometChat.addCallListener(
-      listenerId,
-      new CometChat.CallListener({
-        onIncomingCallReceived: async (call: CometChat.Call) => {
-          // Ignore self-initiated calls: when the same UID is logged in on
-          // multiple devices, the caller's other device also receives this
-          // event. Don't ring if the call is from ourselves.
-          const callerUid = call.getSender()?.getUid();
-          const me = await CometChat.getLoggedinUser();
-          if (callerUid && callerUid === me?.getUid()) {
-            return;
-          }
-          // Check if there's already an active call
-          try {
-            const activeCall = CometChat.getActiveCall();
-            if (activeCall) {
-              // If there's an active call, reject the incoming call with busy status
-              setTimeout(() => {
-                CometChat.rejectCall(
-                  call.getSessionId(),
-                  CometChat.CALL_STATUS.BUSY,
-                )
-                  .then(() => {
-                    console.log('Incoming call rejected due to active call');
-                  })
-                  .catch(error => {
-                    console.error(
-                      'Error rejecting call with busy status:',
-                      error,
-                    );
-                  });
-              }, 2000);
-            } else {
-              // No active call, proceed with normal incoming call handling
-              // Hide any bottom sheet UI before showing the incoming call screen.
-              CometChatUIEventHandler.emitUIEvent(
-                CometChatUIEvents.ccToggleBottomSheet,
-                {
-                  isBottomSheetVisible: false,
-                },
-              );
-              // Store the incoming call and update state.
-              incomingCall.current = call;
-              setCallReceived(true);
-            }
-          } catch (error) {
-            console.error('Error getting active call:', error);
-            // If error getting active call, proceed with normal handling
-            CometChatUIEventHandler.emitUIEvent(
-              CometChatUIEvents.ccToggleBottomSheet,
-              {
-                isBottomSheetVisible: false,
-              },
-            );
-            incomingCall.current = call;
-            setCallReceived(true);
-          }
-        },
-        onOutgoingCallRejected: () => {
-          // Clear the call state if outgoing call is rejected.
-          incomingCall.current = null;
-          setCallReceived(false);
-        },
-        onIncomingCallCancelled: () => {
-          // Clear the call state if the incoming call is cancelled.
-          incomingCall.current = null;
-          setCallReceived(false);
-        },
-      }),
-    );
-
-    // Additional listener to handle call end events.
-    CometChatUIEventHandler.addCallListener(listenerId, {
-      ccCallEnded: () => {
-        incomingCall.current = null;
-        setCallReceived(false);
-      },
-    });
-
-    // Remove call listeners on cleanup.
-    return () => {
-      CometChatUIEventHandler.removeCallListener(listenerId);
-      CometChat.removeCallListener(listenerId);
-    };
-  }, [userLoggedIn]);
+    if (!pushActive) return;
+    return setupNotificationSyncOnLogin();
+  }, [pushActive]);
 
   // Card Messages — single app-level dispatcher for card element actions.
   // The UI Kit forwards only the raw action; behavior lives here.
@@ -362,23 +272,12 @@ const App = (): React.ReactElement => {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
     <SafeAreaProvider>
-      {/* Render the incoming call UI if the user is logged in and a call is received */}
       <CometChatThemeProvider theme={theme}>
         <RtlSettingsContext.Provider value={rtlSettings}>
         {/* 'auto' = device language. */}
         <CometChatI18nProvider
           selectedLanguage={language === 'auto' ? undefined : language}
           translations={appTranslations}>
-            {isLoggedIn && callReceived && incomingCall.current ? (
-              <CometChatIncomingCall
-                call={incomingCall.current}
-                onDecline={() => {
-                  // Handle call decline by clearing the incoming call state.
-                  incomingCall.current = null;
-                  setCallReceived(false);
-                }}
-              />
-            ) : null}
           <ThemedSafeArea>
             {/* Render the main navigation stack, passing the login status as a prop */}
             <RootStackNavigator

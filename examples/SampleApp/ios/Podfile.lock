@@ -1,9 +1,6 @@
 PODS:
   - boost (1.84.0):
     - ReactNativeDependencies
-  - cometchat-calls-sdk-react-native (4.4.1):
-    - React-Core
-    - react-native-webrtc
   - DoubleConversion (1.1.6):
     - ReactNativeDependencies
   - DVAssetLoaderDelegate (0.3.3)
@@ -18,7 +15,6 @@ PODS:
   - hermes-engine (250829098.0.17):
     - hermes-engine/Pre-built (= 250829098.0.17)
   - hermes-engine/Pre-built (250829098.0.17)
-  - JitsiWebRTC (124.0.2)
   - op-sqlite (19.0.6):
     - hermes-engine
     - RCTRequired
@@ -1275,7 +1271,7 @@ PODS:
     - Yoga
   - react-native-background-timer (2.4.1):
     - React-Core
-  - react-native-cometchat-ui-kit (5.7.0):
+  - react-native-cometchat-ui-kit (5.8.0):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -1288,8 +1284,8 @@ PODS:
     - React-graphics
     - React-ImageManager
     - React-jsi
-    - react-native-cometchat-ui-kit/Video (= 5.7.0)
-    - react-native-cometchat-ui-kit/VideoCaching (= 5.7.0)
+    - react-native-cometchat-ui-kit/Video (= 5.8.0)
+    - react-native-cometchat-ui-kit/VideoCaching (= 5.8.0)
     - React-NativeModulesApple
     - React-RCTFabric
     - React-renderercss
@@ -1299,7 +1295,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - react-native-cometchat-ui-kit/Video (5.7.0):
+  - react-native-cometchat-ui-kit/Video (5.8.0):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -1321,7 +1317,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - react-native-cometchat-ui-kit/VideoCaching (5.7.0):
+  - react-native-cometchat-ui-kit/VideoCaching (5.8.0):
     - DVAssetLoaderDelegate (~> 0.3.1)
     - hermes-engine
     - RCTRequired
@@ -1505,9 +1501,6 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - react-native-webrtc (124.0.8):
-    - JitsiWebRTC (~> 124.0.0)
-    - React-Core
   - React-NativeModulesApple (0.87.1):
     - hermes-engine
     - React-bridging
@@ -2083,7 +2076,6 @@ PODS:
 
 DEPENDENCIES:
   - boost (from `build/rndeps-facades/boost`)
-  - "cometchat-calls-sdk-react-native (from `../node_modules/@cometchat/calls-sdk-react-native`)"
   - DoubleConversion (from `build/rndeps-facades/DoubleConversion`)
   - DVAssetLoaderDelegate
   - fast_float (from `build/rndeps-facades/fast_float`)
@@ -2138,7 +2130,6 @@ DEPENDENCIES:
   - "react-native-netinfo (from `../node_modules/@react-native-community/netinfo`)"
   - react-native-safe-area-context (from `../node_modules/react-native-safe-area-context`)
   - react-native-video (from `../node_modules/react-native-video`)
-  - react-native-webrtc (from `../node_modules/react-native-webrtc`)
   - React-NativeModulesApple (from `../node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios`)
   - React-networking (from `../node_modules/react-native/ReactCommon/react/networking`)
   - React-oscompat (from `../node_modules/react-native/ReactCommon/oscompat`)
@@ -2190,14 +2181,11 @@ DEPENDENCIES:
 SPEC REPOS:
   trunk:
     - DVAssetLoaderDelegate
-    - JitsiWebRTC
     - SPTPersistentCache
 
 EXTERNAL SOURCES:
   boost:
     :path: build/rndeps-facades/boost
-  cometchat-calls-sdk-react-native:
-    :path: "../node_modules/@cometchat/calls-sdk-react-native"
   DoubleConversion:
     :path: build/rndeps-facades/DoubleConversion
   fast_float:
@@ -2303,8 +2291,6 @@ EXTERNAL SOURCES:
     :path: "../node_modules/react-native-safe-area-context"
   react-native-video:
     :path: "../node_modules/react-native-video"
-  react-native-webrtc:
-    :path: "../node_modules/react-native-webrtc"
   React-NativeModulesApple:
     :path: "../node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios"
   React-networking:
@@ -2400,7 +2386,6 @@ EXTERNAL SOURCES:
 
 SPEC CHECKSUMS:
   boost: 8502bfdc46e2804408af2e163049ece181009af4
-  cometchat-calls-sdk-react-native: 3e4cd80aae8334c365ac0c434b004816356b5dfc
   DoubleConversion: 501a575c40c0b50c89685762dd3e415e6bb26fb0
   DVAssetLoaderDelegate: 0caec20e4e08b8560b691131539e9180024d4bce
   fast_float: 7c925d1cebf8328d4018d061f49377e9f887e3b4
@@ -2408,7 +2393,6 @@ SPEC CHECKSUMS:
   fmt: ba0886e864ebb21d14c98b2e12e164b8002f5b93
   glog: 3cf7cb46f743c4bc758ae3e6d9c15bd1b4cfd6d4
   hermes-engine: 63c5db7d529c36335fada6582fd293ae2a105d77
-  JitsiWebRTC: b47805ab5668be38e7ee60e2258f49badfe8e1d0
   op-sqlite: eadcf5c63397f9736a7a62b9d8e9932482c6e9ba
   RCT-Folly: 82921e585c0400eda46fac1068297aa9dfb035e4
   RCTDeprecation: 5cc865306ce4974b7a57ddbc575fd1f3fef41957
@@ -2451,11 +2435,10 @@ SPEC CHECKSUMS:
   React-microtasksnativemodule: 04833b425e5e7381ef5ab1b15be3f74c05632448
   React-mutationobservernativemodule: eac010f6dcd8fa461aa3d75db3a8f2ec6bcb8fbd
   react-native-background-timer: 4638ae3bee00320753647900b21260b10587b6f7
-  react-native-cometchat-ui-kit: 5c46cbbe2526a8d41e797150c40e89b46c487896
+  react-native-cometchat-ui-kit: b870980491eb1a4114aaabe254d3e7664a6a3205
   react-native-netinfo: 76dc2fda1e28f3b28422f9bb323f0a30910ca093
   react-native-safe-area-context: ffc410c82563bbd543724530896a52bce3a3cbd8
   react-native-video: 7ffb77da9c3c67f1aceec7126e9b277601a075fd
-  react-native-webrtc: da75ba1f85a36981cbcb3fdae7dfbab7ad63c040
   React-NativeModulesApple: adb1dd8361dff80e9f6652fb3fdbf033cfbe2a89
   React-networking: cd4507ec02cd4cbc432eed014ef5c49a874d8d43
   React-oscompat: 3175a287dd7175d1a20fdce5048a4b9e11f4b915

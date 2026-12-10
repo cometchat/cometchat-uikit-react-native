@@ -1,6 +1,6 @@
 {
   "name": "sample-app",
-  "version": "5.7.0",
+  "version": "5.8.0",
   "private": true,
   "scripts": {
     "android": "react-native run-android",
@@ -10,9 +10,8 @@
     "test": "jest"
   },
   "dependencies": {
-    "@cometchat/calls-sdk-react-native": "^4.4.0",
-    "@cometchat/chat-sdk-react-native": "^4.2.1",
-    "@cometchat/chat-uikit-react-native": "^5.7.0",
+    "@cometchat/chat-sdk-react-native": "^4.3.0",
+    "@cometchat/chat-uikit-react-native": "^5.8.0",
     "@op-engineering/op-sqlite": "^19.0.3",
     "@react-native-async-storage/async-storage": "^2.2.0",
     "@react-native-clipboard/clipboard": "^1.16.3",
@@ -34,7 +33,6 @@
     "react-native-svg": "^15.15.5",
     "react-native-video": "^6.19.3",
     "react-native-vision-camera": "^4.7.3",
-    "react-native-webrtc": "^124.0.8",
     "zustand": "^5.0.8"
   },
   "devDependencies": {

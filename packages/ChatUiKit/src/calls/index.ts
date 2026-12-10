@@ -15,6 +15,9 @@ import { CometChatOutgoingCall } from "./CometChatOutgoingCall";
 
 import { CallUIEvents } from "./CallEvents";
 import { CallingPackage } from "./CallingPackage";
+import { PushPackage } from "./PushPackage";
+import { CallInitiationUtils } from "./CallInitiation";
+import type { InitiateCallOptions, InitiateCallOutcome } from "./CallInitiation";
 
 import {
   CometChatCallLogs,
@@ -22,6 +25,7 @@ import {
 } from "./CometChatCallLogs";
 
 export {
+  CallInitiationUtils,
   CallingExtension,
   CallingExtensionDecorator,
   CallingPackage,
@@ -33,10 +37,13 @@ export {
   CometChatIncomingCall,
   CometChatOngoingCall,
   CometChatOutgoingCall,
+  PushPackage,
 };
 
 export type {
   CallButtonStyle,
+  InitiateCallOptions,
+  InitiateCallOutcome,
   CometChatCallButtonConfigurationInterface,
   CometChatCallButtonsInterface,
   CometChatCallLogsConfigurationInterface,

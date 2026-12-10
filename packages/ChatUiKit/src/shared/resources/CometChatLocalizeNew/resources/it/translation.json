@@ -171,6 +171,7 @@
     "CALL_ENDED": "Chiamata terminata",
     "CALL_BUSY": "Chiamata occupata",
     "CALLING": "Chiamando...",
+    "RINGING": "Squilla...",
     "ADD": "Aggiungi",
     "NO_BANNED_MEMBERS_FOUND": "Nessun membro bannato trovato",
     "BANNED_MEMBERS": "Membri bannati",

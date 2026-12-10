@@ -45,21 +45,6 @@ export const styles = StyleSheet.create({
       textAlign: 'center',
       alignSelf: 'center',
     },
-    actionsRow: {
-      flexDirection: 'row',
-      paddingHorizontal: 20,
-      justifyContent: 'space-between',
-      marginVertical: 20,
-    },
-    callActionButton: {
-      flex: 1,
-      paddingVertical: 10,
-      borderWidth: 1,
-      borderRadius: 8,
-      justifyContent: 'center',
-      alignItems: 'center',
-      marginHorizontal: 5,
-    },
     optionsContainer: {
       paddingTop: 10,
       gap: 4,

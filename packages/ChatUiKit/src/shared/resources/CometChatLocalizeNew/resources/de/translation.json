@@ -180,6 +180,7 @@
     "CALL_ENDED": "Anruf wurde beendet",
     "CALL_BUSY": "Rufe Busy an",
     "CALLING": "Ich rufe an...",
+    "RINGING": "Es klingelt...",
     "ADD": "Hinzufügen",
     "NO_BANNED_MEMBERS_FOUND": "Keine gesperrten Mitglieder gefunden",
     "BANNED_MEMBERS": "Gesperrte Mitglieder",

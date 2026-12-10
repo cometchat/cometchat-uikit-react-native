@@ -5,7 +5,11 @@ import {
   resolvePinSaveFeatures,
 } from "../utils/PinSaveFeatureGates";
 import { Platform } from "react-native";
-import { CallingExtension } from "../../calls/CallingExtension";
+import {
+  CallingExtension,
+  endCallsBeforeLogout,
+  requestCallsSdkSync,
+} from "../../calls/CallingExtension";
 import { CallingPackage } from "../../calls/CallingPackage";
 import { CollaborativeDocumentExtension } from "../../extensions/CollaborativeDocument/CollaborativeDocumentExtension";
 import { CollaborativeWhiteboardExtension } from "../../extensions/CollaborativeWhiteboard/CollaborativeWhiteboardExtension";
@@ -218,10 +222,12 @@ export class CometChatUIKit {
     }
 
     CometChatUIKit.loginListenerID = `__CometChatLoginListener__`;
+    // The Chat SDK's LoginListener copies only loginSuccess / loginFailure / logoutSuccess /
+    // logoutFailure and drops any other key, so these names are load-bearing.
     CometChat.addLoginListener(
       CometChatUIKit.loginListenerID,
       new CometChat.LoginListener({
-        onLoggedIn: (user: CometChat.User) => {
+        loginSuccess: (user: CometChat.User) => {
           CometChatUIKit.setLoggedInUser(user);
           CometChat.getConversationUpdateSettings().then(
             (conversationUpdateSettings: CometChat.ConversationUpdateSettings) => {
@@ -235,7 +241,7 @@ export class CometChatUIKit {
           // half-resolved answer.
           void resolvePinSaveFeatures();
         },
-        onLoggedOut: () => {
+        logoutSuccess: () => {
           CometChatUIKit.removeLoggedInUser();
           // Flags are per-app and the next login may be a different app entirely.
           resetPinSaveFeatures();
@@ -371,8 +377,14 @@ export class CometChatUIKit {
       return Promise.reject(this.authError());
     }
 
-    return CometChat.logout().then(() => {
+    // End this device's call first, while the auth token still works: the Chat SDK's logout
+    // revokes it, and neither SDK's logout ends a call. Bounded, and never rejects.
+    return endCallsBeforeLogout().then(() => CometChat.logout()).then(() => {
       CometChatUIKit.loggedInUser = null;
+      // Only now, after the Chat SDK's logout: the Calls SDK's logout calls the same DELETE /me.
+      // The CallingExtension's logoutSuccess listener has usually asked already; this joins
+      // that queue and finds nobody left to log out, so the Calls SDK logs out once.
+      requestCallsSdkSync({ logout: true });
       return {};
     });
   }

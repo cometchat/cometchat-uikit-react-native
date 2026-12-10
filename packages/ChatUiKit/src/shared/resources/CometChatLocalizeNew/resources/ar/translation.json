@@ -178,6 +178,7 @@
 	"CALL_ENDED": "انتهت المكالمة",
 	"CALL_BUSY": "اتصل مشغول",
 	"CALLING": "جارٍ الاتصال",
+	"RINGING": "جارٍ الرنين",
 	"ADD": "إضافة",
 	"NO_BANNED_MEMBERS_FOUND": "لم يتم العثور على أعضاء محظور",
 	"BANNED_MEMBERS": "الأعضاء المحظورون",
