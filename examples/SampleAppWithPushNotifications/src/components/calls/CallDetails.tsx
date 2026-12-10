@@ -18,7 +18,7 @@ import {
 } from '@cometchat/chat-uikit-react-native';
 import {CallHistory} from './CallHistory';
 import {CallLogDetailHeader} from './CallLogDetailHeader';
-import {Icon} from '@cometchat/chat-uikit-react-native';
+import {Icon, CometChatUIEventHandler} from '@cometchat/chat-uikit-react-native';
 import {CallParticipants} from './CallParticipants';
 import {CallDetailHelper, CallStatus} from './CallDetailHelper';
 import {CallRecordings} from './CallRecordings';
@@ -185,8 +185,10 @@ export const CallDetails: React.FC<Props> = ({route, navigation}) => {
 
   /** Busy call toast: only when attempting a call and target is busy */
   useEffect(() => {
-    const callListener = new CometChat.CallListener({
-      onOutgoingCallRejected: (rejectedCall: any) => {
+    // Calls are placed through the Calls SDK, so the Chat SDK's CallListener no longer hears
+    // the outcome. The Kit's outgoing call screen reports a declined call as a UI event.
+    CometChatUIEventHandler.addCallListener(listenerId, {
+      ccCallRejected: ({call: rejectedCall}: {call: any}) => {
         try {
           const status = rejectedCall?.getStatus?.() || rejectedCall?.status;
           if (
@@ -199,9 +201,8 @@ export const CallDetails: React.FC<Props> = ({route, navigation}) => {
         } catch {}
       },
     });
-    CometChat.addCallListener(listenerId, callListener);
     return () => {
-      CometChat.removeCallListener(listenerId);
+      CometChatUIEventHandler.removeCallListener(listenerId);
     };
   }, [t]);
 

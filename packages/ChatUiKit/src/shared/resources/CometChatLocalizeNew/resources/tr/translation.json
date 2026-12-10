@@ -171,6 +171,7 @@
     "CALL_ENDED": "Arama Sona Erdi",
     "CALL_BUSY": "Arama Meşgul",
     "CALLING": "Aranıyor...",
+    "RINGING": "Çalıyor...",
     "ADD": "Ekle",
     "NO_BANNED_MEMBERS_FOUND": "Yasaklı üye bulunamadı",
     "BANNED_MEMBERS": "Yasaklı Üyeler",

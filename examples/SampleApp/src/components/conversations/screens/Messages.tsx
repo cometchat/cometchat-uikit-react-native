@@ -125,18 +125,6 @@ const Messages: React.FC<Props> = ({ route, navigation }) => {
   const sendPrivateMessageToGroupMembers = useConfig(
     (state) => state.settings.chatFeatures.privateMessagingWithinGroups.sendPrivateMessageToGroupMembers
   );
-  const oneOnOneVoiceCalling = useConfig(
-    (state) => state.settings.callFeatures.voiceAndVideoCalling.oneOnOneVoiceCalling
-  );
-  const oneOnOneVideoCalling = useConfig(
-    (state) => state.settings.callFeatures.voiceAndVideoCalling.oneOnOneVideoCalling
-  );
-  const groupVideoConference = useConfig(
-    (state) => state.settings.callFeatures.voiceAndVideoCalling.groupVideoConference
-  );
-  const groupVoiceConference = useConfig(
-    (state) => state.settings.callFeatures.voiceAndVideoCalling.groupVoiceConference
-  );
   const compactMessageComposer = useConfig(
     (state) => state.settings.layout.compactMessageComposer
   );
@@ -586,12 +574,8 @@ const Messages: React.FC<Props> = ({ route, navigation }) => {
           }}
           showBackButton={true}
           usersStatusVisibility={userAndFriendsPresence}
-          hideVoiceCallButton={
-            (user && !oneOnOneVoiceCalling) || (group && !groupVoiceConference)
-          }
-          hideVideoCallButton={
-            (user && !oneOnOneVideoCalling) || (group && !groupVideoConference)
-          }
+          hideVoiceCallButton={true}
+          hideVideoCallButton={true}
           hideChatHistoryButton={false}
           hideNewChatButton={false}
           onChatHistoryButtonClick={handleChatHistoryClick}

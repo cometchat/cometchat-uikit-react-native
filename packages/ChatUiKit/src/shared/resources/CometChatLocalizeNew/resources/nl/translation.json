@@ -171,6 +171,7 @@
     "CALL_ENDED": "Oproep beëindigd",
     "CALL_BUSY": "Oproep bezet",
     "CALLING": "Bellen...",
+    "RINGING": "Gaat over...",
     "ADD": "Toevoegen",
     "NO_BANNED_MEMBERS_FOUND": "Geen verbannen leden gevonden",
     "BANNED_MEMBERS": "Verbannen leden",

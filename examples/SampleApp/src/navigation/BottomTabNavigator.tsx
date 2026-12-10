@@ -18,11 +18,8 @@ import Chat from '../assets/icons/Chat';
 import PersonFill from '../assets/icons/PersonFill';
 import Person from '../assets/icons/Person';
 import GroupFill from '../assets/icons/GroupFill';
-import CallFill from '../assets/icons/CallFill';
-import Call from '../assets/icons/Call';
 import Group from '../assets/icons/Group';
 import Conversations from '../components/conversations/screens/Conversations';
-import Calls from '../components/calls/Calls';
 import Users from '../components/users/Users';
 import Groups from '../components/groups/Groups';
 import {BottomTabParamList} from './types';
@@ -45,7 +42,6 @@ const icons: Record<
 > = {
   Chats: {active: ChatFill, inactive: Chat},
   Users: {active: PersonFill, inactive: Person},
-  Calls: {active: CallFill, inactive: Call},
   Groups: {active: GroupFill, inactive: Group},
 };
 
@@ -65,7 +61,6 @@ const BottomTabNavigator = () => {
   // Map tab keys to screen names and components
   const TAB_COMPONENTS: Record<string, { name: string; component: React.ComponentType<any> }> = {
     chats: { name: SCREEN_CONSTANTS.CHATS, component: Conversations },
-    calls: { name: SCREEN_CONSTANTS.CALLS, component: Calls },
     users: { name: SCREEN_CONSTANTS.USERS, component: Users },
     groups: { name: SCREEN_CONSTANTS.GROUPS, component: Groups },
   };

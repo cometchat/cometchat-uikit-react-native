@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Image, StyleProp, StyleSheet, Text, TextStyle, TouchableOpacity, View, ViewStyle } from 'react-native';
+import { Image, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { CometChat } from '@cometchat/chat-sdk-react-native';
 import { CometChatTheme } from '../../../theme/type';
 import { useMediaOutOfReach, useOfflineMediaUri } from '../../offline/useOfflineMediaUri';
@@ -16,6 +16,7 @@ import { Icon } from '../../icons/Icon';
 import { isImageMime } from '../CometChatMediaViewer/mediaViewerUtils';
 import { localizeDigits } from '../../helper/LocalizedDateHelper';
 import { pinLtr } from '../../helper/textDirection';
+import { useTapHandlers } from '../../utils/tapGesture';
 // The hook module itself: the folder index also loads the I18n provider.
 import { useCometChatTranslation } from '../../resources/CometChatLocalizeNew/useCometChatTranslationHook';
 import { AdditionalParams } from "../../base/Types";
@@ -78,6 +79,8 @@ const ImageCell = ({
     if (requestMediaDownload(attachment)) setFailed(false);
     onPress?.();
   };
+  // Raw touches, not a Touchable: the message row keeps the touch, so a long-press opens the options.
+  const tap = useTapHandlers(handlePress);
   const mime = attachment.getMimeType?.() ?? '';
   // Placeholder only for a KNOWN non-image kind (a proper "type/subtype" mime that isn't image/*) or a
   // genuine decode failure (onError). An empty / bare-extension mime — e.g. an optimistic OUTGOING
@@ -92,10 +95,9 @@ const ImageCell = ({
   };
 
   return (
-    <TouchableOpacity
+    <View
       testID={testID}
-      onPress={handlePress}
-      activeOpacity={0.85}
+      {...tap}
       style={[{ flex: 1, aspectRatio, overflow: 'hidden' }, borderStyle, cellStyle]}
       accessibilityRole="button"
       accessibilityLabel={attachment.getName()}
@@ -134,7 +136,7 @@ const ImageCell = ({
           <Text style={[{ ...theme.typography.heading1.bold, color: theme.color.staticWhite, letterSpacing: -0.5 }, overflowTextStyle]}>{pinLtr(localizeDigits(`+${overflowCount}`, language))}</Text>
         </View>
       )}
-    </TouchableOpacity>
+    </View>
   );
 };
 

@@ -6,7 +6,7 @@ export type CallType = 'audio' | 'video';
 export type RootStackParamList = {
   Login: undefined;
   BottomTabNavigator: NavigatorScreenParams<BottomTabParamList>;
-  OngoingCallScreen: { sessionId: string; callType?: CallType } | { call: any };
+  OngoingCallScreen: { sessionId: string; callType?: CallType };
   AppCredentials: undefined;
   SampleUser: undefined;
   Conversation: undefined;

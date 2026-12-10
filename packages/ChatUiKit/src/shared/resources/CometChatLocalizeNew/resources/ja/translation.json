@@ -171,6 +171,7 @@
     "CALL_ENDED": "通話終了",
     "CALL_BUSY": "通話中",
     "CALLING": "発信中...",
+    "RINGING": "呼び出し中...",
     "ADD": "追加",
     "NO_BANNED_MEMBERS_FOUND": "禁止されたメンバーが見つかりません",
     "BANNED_MEMBERS": "禁止されたメンバー",

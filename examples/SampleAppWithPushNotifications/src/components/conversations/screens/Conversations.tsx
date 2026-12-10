@@ -1,4 +1,5 @@
 import { CometChatPushNotifications } from '@cometchat/push-notifications-react-native';
+import { clearVoipIdentity } from '../../../utils/CometChatPushVoip';
 import {CometChat} from '@cometchat/chat-sdk-react-native';
 import React, {useCallback, useContext, useRef, useState} from 'react';
 import {Alert, TouchableOpacity, View, Platform} from 'react-native';
@@ -147,6 +148,8 @@ const Conversations: React.FC<{}> = ({}) => {
     // registered, and the logged-out user keeps receiving notifications.
     try {
       await CometChatPushNotifications.unregister();
+      // Forget this device's call identity too, alongside the core's unregister().
+      clearVoipIdentity();
     } catch (error) {
       console.error('Failed to unregister push token:', error);
       setIsLoggingOut(false);

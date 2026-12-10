@@ -7,6 +7,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  ViewProps,
 } from 'react-native';
 import { CometChat } from '@cometchat/chat-sdk-react-native';
 import { CometChatTheme } from '../../../theme/type';
@@ -21,6 +22,7 @@ import { fileSizeLabel } from '../../utils/fileSizeLabel';
 import { getFileTypeIcon, ATTACHMENT_COLLAPSED_LIMIT } from '../../constants/UIKitConstants';
 import { useCometChatTranslation } from '../../resources/CometChatLocalizeNew';
 import { groupAttachments } from '../../utils/groupAttachments';
+import { useTapHandlers } from '../../utils/tapGesture';
 import { CometChatUIKit } from '../../CometChatUiKit';
 import { CometChatCaptionText } from '../CometChatCaptionText';
 import { AdditionalParams } from "../../base/Types";
@@ -52,6 +54,11 @@ function formatFileSize(bytes?: number): string {
 function getExtension(name: string): string {
   return (name.split('.').pop() ?? '').toUpperCase();
 }
+
+// Raw touches, not a Touchable: the message row keeps the touch, so a long-press opens the options.
+const TapRow = ({ onTap, ...props }: ViewProps & { onTap: () => void }) => (
+  <View {...props} {...useTapHandlers(onTap)} />
+);
 
 export interface CometChatFilesBubbleProps {
   message: CometChat.MediaMessage;
@@ -229,9 +236,8 @@ export function CometChatFilesBubble({
         const sizeLabel = [formatFileSize(file.getSize()), ext].filter(Boolean).join(' • ');
 
         const row = (
-          <TouchableOpacity
-            onPress={() => handleDownload(file)}
-            activeOpacity={0.7}
+          <TapRow
+            onTap={() => handleDownload(file)}
             style={{
               flexDirection: 'row',
               alignItems: 'center',
@@ -293,7 +299,7 @@ export function CometChatFilesBubble({
                 <Icon name="download" size={S.spacing.s5} color={accentColor as string} imageStyle={mergedStyle.downloadIconStyle} />
               )}
             </View>
-          </TouchableOpacity>
+          </TapRow>
         );
 
         // 2+ files → wrap each row in its own lighter card, with a gap between cards (and before

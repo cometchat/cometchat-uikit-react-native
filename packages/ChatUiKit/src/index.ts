@@ -190,6 +190,9 @@ import { CometChatSearch } from "./CometChatSearch";
 
 import {
   CallButtonStyle,
+  CallInitiationUtils,
+  InitiateCallOptions,
+  InitiateCallOutcome,
   CallUIEvents,
   CallingExtension,
   CallingExtensionDecorator,
@@ -204,6 +207,7 @@ import {
   CometChatIncomingCall,
   CometChatOngoingCall,
   CometChatOutgoingCall,
+  PushPackage,
 } from "./calls";
 
 import {
@@ -232,6 +236,7 @@ import { CometChatMessageListProps as CometChatMessageListInterface } from "./Co
 import { CometChatTheme } from "./theme/type";
 import { getLastSeenTime } from "./shared";
 export {
+  CallInitiationUtils,
   CallUIEvents,
   CallingExtension,
   CallingExtensionDecorator,
@@ -331,6 +336,7 @@ export {
   MessageTranslationBubble,
   MessageTranslationExtension,
   PollsExtension,
+  PushPackage,
   StickersExtension,
   SuggestionItem,
   ThumbnailGenerationExtension,
@@ -427,6 +433,8 @@ export {getLastSeenTime}
 export type {
   CometChatMessageComposerAction,
   CallButtonStyle,
+  InitiateCallOptions,
+  InitiateCallOutcome,
   CometChatGroupsInterface,
   CometChatGroupMembersInterface,
   CometChatFileBubbleInterface,

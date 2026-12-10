@@ -4,6 +4,7 @@ import React_RCTAppDelegate
 import ReactAppDependencyProvider
 import UserNotifications
 import react_native_cometchat_push_notifications
+import react_native_cometchat_push_notifications_voip
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -29,9 +30,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     reactNativeDelegate = delegate
     reactNativeFactory = factory
 
-    // VoIP pushes: @cometchat/push-notifications-react-native creates and owns the PushKit
-    // registry (VoIP token + reporting incoming calls to CallKit). Must run BEFORE React
-    // Native starts: a call that wakes a killed app has to reach CallKit within ~5s.
+    // BEFORE React Native starts: a VoIP push that wakes a killed app has to reach CallKit
+    // within about five seconds, long before the JS bridge exists. The VoIP package owns the
+    // PushKit registry once installed; this core entry point hands off to it.
     CometChatPushNotificationsAppDelegate.registerForVoIPPushes()
 
     // NOTE: the package sets itself as the UNUserNotificationCenter delegate

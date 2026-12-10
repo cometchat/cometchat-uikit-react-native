@@ -1,6 +1,6 @@
 {
   "name": "@cometchat/chat-uikit-react-native",
-  "version": "5.7.0",
+  "version": "5.8.0",
   "description": "Ready-to-use Chat UI Components for React Native",
   "main": "src/index",
   "module": "src/index",
@@ -67,22 +67,40 @@
   "dependencies": {
     "@cometchat/cards-react-native": "^1.0.0",
     "@types/prop-types": "^15.7.14",
-    "prop-types": "^15.8.1",
-    "react-native-markdown-display": "^7.0.2",
-    "rxjs": "^7.8.2",
     "dayjs": "^1.11.18",
-    "react-native-localize": "^3.5.2"
+    "prop-types": "^15.8.1",
+    "react-native-localize": "*",
+    "react-native-markdown-display": "^7.0.2",
+    "rxjs": "^7.8.2"
   },
   "peerDependencies": {
+    "@cometchat/calls-sdk-react-native": "^5.1.0",
     "@cometchat/chat-sdk-react-native": "*",
+    "@cometchat/push-notifications-react-native": "^2.0.1",
+    "@cometchat/push-notifications-voip-react-native": "^2.0.1",
     "@react-native-clipboard/clipboard": "*",
     "react": "*",
     "react-native": "*",
     "react-native-gesture-handler": "*",
+    "react-native-localize": "*",
     "react-native-safe-area-context": "*",
     "react-native-svg": "*",
     "react-native-video": "*",
-    "react-native-localize": "*"
+    "react-native-fs": "*"
+  },
+  "peerDependenciesMeta": {
+    "@cometchat/calls-sdk-react-native": {
+      "optional": true
+    },
+    "@cometchat/push-notifications-react-native": {
+      "optional": true
+    },
+    "@cometchat/push-notifications-voip-react-native": {
+      "optional": true
+    },
+    "react-native-fs": {
+      "optional": true
+    }
   },
   "jest": {
     "preset": "react-native",

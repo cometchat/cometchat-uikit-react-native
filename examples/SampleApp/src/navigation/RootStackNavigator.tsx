@@ -2,7 +2,6 @@ import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import BottomTabNavigator from './BottomTabNavigator';
-import OngoingCallScreen from '../components/conversations/screens/OngoingCallScreen';
 import { SCREEN_CONSTANTS } from '../utils/AppConstants';
 import { useTheme } from '@cometchat/chat-uikit-react-native';
 import { RootStackParamList } from './types';
@@ -22,8 +21,6 @@ import BannedMember from '../components/conversations/screens/BannedMember';
 import ViewMembers from '../components/conversations/screens/ViewMembers';
 import GroupInfo from '../components/conversations/screens/GroupInfo';
 import TransferOwnership from '../components/conversations/screens/TransferOwnership';
-import Calls from '../components/calls/Calls';
-import { CallDetails } from '../components/calls/CallDetails';
 import Users from '../components/users/Users';
 import Groups from '../components/groups/Groups';
 import AIAgents from '../components/AIAgent/AIAgents';
@@ -147,16 +144,6 @@ const RootStackNavigator = ({isLoggedIn, hasValidAppCredentials: _hasValidAppCre
             component={ViewMembers}
           />
 
-          {/* Call Screens */}
-          <Stack.Screen
-            name={SCREEN_CONSTANTS.ONGOING_CALL_SCREEN}
-            component={OngoingCallScreen}
-          />
-          <Stack.Screen name={SCREEN_CONSTANTS.CALL_LOGS} component={Calls} />
-          <Stack.Screen
-            name={SCREEN_CONSTANTS.CALL_DETAILS}
-            component={CallDetails}
-          />
           <Stack.Screen name={SCREEN_CONSTANTS.QR_SCREEN} component={QRScreen} />
         </Stack.Navigator>
       </NavigationContainer>

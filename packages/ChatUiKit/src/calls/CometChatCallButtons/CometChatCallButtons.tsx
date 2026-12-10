@@ -11,11 +11,10 @@ import {
   ViewStyle,
 } from "react-native";
 import { CometChatUIKit } from "../../shared/CometChatUiKit/CometChatUIKit";
-import { CallTypeConstants, MessageTypeConstants } from "../../shared/constants/UIKitConstants";
+import { CallTypeConstants } from "../../shared/constants/UIKitConstants";
 import { CometChatUIEventHandler } from "../../shared/events/CometChatUIEventHandler/CometChatUIEventHandler";
 import { deepMerge } from "../../shared/helper/helperFunctions";
 import { Icon } from "../../shared/icons/Icon";
-import { getUnixTimestampInMilliseconds } from "../../shared/utils/CometChatMessageHelper";
 import { permissionUtil } from "../../shared/utils/PermissionUtil";
 import { useTheme } from "../../theme";
 import { useCompTheme } from "../../theme/hook";
@@ -24,14 +23,18 @@ import { CometChatOutgoingCall, OutgoingCallConfiguration } from "../CometChatOu
 import { CallButtonStyle } from "./style";
 import { DeepPartial } from "../../shared/helper/types";
 import { CallingPackage } from "../CallingPackage";
+import {
+  buildGroupMeetingMessage,
+  CallInitiationUtils,
+  groupCallOfflineRefusal,
+  InitiateCallOutcome,
+} from "../CallInitiation";
 import { isQuietRejection } from "../../shared/offline/send";
-import { isOfflineOn, sdkConnected } from "../../shared/offline/gate";
 import { JSX } from "react";
 import { LayoutDirectionContext, directionStyle, useComponentLayoutDirection } from "../../shared/helper/layoutDirection";
 
 const CometChatCalls = CallingPackage.CometChatCalls;
 
-const listenerId = "callEventListener_" + Date.now() + "_" + (++__listenerIdCounter);
 
 /**
  * Props for the CometChatCallButtons component.
@@ -119,24 +122,92 @@ export const CometChatCallButtons = (props: CometChatCallButtonsInterface): JSX.
 
   const [disableButton, setDisableButton] = useState(false);
   const [showOutgoingCallScreen, setShowOutgoingCallScreen] = useState(false);
-  const [callReceived, setCallReceived] = useState<CometChat.Call>();
 
   const outGoingCall = useRef<CometChat.Call | CometChat.CustomMessage>(undefined);
   const callType = useRef<typeof CometChat.CALL_TYPE.AUDIO | typeof CometChat.CALL_TYPE.VIDEO>(undefined);
-  const incomingCall = useRef<CometChat.Call>(undefined);
   const loggedInUser = useRef<CometChat.User>(undefined);
+  /** A group meeting message is being sent: a second press would send a second meeting. */
+  const groupSendInFlight = useRef(false);
+  /**
+   * This instance's name on the UI event bus — PER INSTANCE, not per module.
+   *
+   * `CometChatUIEventHandler.addCallListener` replaces any listener with the same name and
+   * `removeCallListener` removes by name, so one module-scoped id shared by every mounted copy
+   * meant the second copy to mount silently replaced the first one's handlers, and the first to
+   * unmount deleted everyone's. Several copies are normal: ThreadView's header mounts a hidden
+   * one beside the Messages header's. Opening a thread and coming back left the Messages header
+   * with no `ccCallRejected` / `ccCallEnded` handler, so cancelling from it left the outgoing
+   * screen up.
+   */
+  // Lazy initialiser, so the id is minted once per instance rather than on every render.
+  const [listenerId] = useState(
+    () => "callEventListener_" + Date.now() + "_" + ++__listenerIdCounter
+  );
 
   /**
-   * Checks if there is an active call.
-   * If found, opens the outgoing call screen and returns true.
-   * Otherwise, returns false.
+   * Is this device already on a call? Replaces `CometChat.getActiveCall()`, which in the Calls
+   * SDK 5.1 flow is always null — nothing in the new flow sets a Chat SDK active call.
    *
-   * @returns {boolean} Whether an active call exists.
+   * It reads the session STATE, not merely whether a session object exists, and that
+   * distinction is the whole of RN-BUG-15. `getActiveSession()` is the SDK's ONE session
+   * object and reports a signalling-only prepare — the pre-join the push SDK's voip package
+   * makes on an incoming call, and the one CometChatOutgoingCall makes on an outgoing one —
+   * exactly as it reports a call in progress. A busy gate that stops at "is there a session"
+   * therefore refuses to place a call for the whole of the next prepare's lifetime (up to
+   * `prepareTimeout`, five minutes), and the symptom is calling working once and then silently
+   * not working again.
+   *
+   * So only `joining` / `joined` count as busy, and the test is positive: an unreadable state
+   * lets the call through, where the server's own SESSION_ALREADY_ACTIVE still catches a real
+   * collision. Blocking a legitimate call is the worse failure.
    */
-
-  const checkActiveCallOnly = () => {
-    return false;
+  const isAlreadyInACall = (): boolean => {
+    const calls = CometChatCalls as any;
+    if (typeof calls?.getActiveSession !== "function") return false;
+    try {
+      const active = calls.getActiveSession();
+      if (!active) return false;
+      const state = active.getSessionState?.();
+      return state === "joining" || state === "joined";
+    } catch (e) {
+      console.log("[CometChatCallButtons] could not read the active session", e);
+      return false;
+    }
   };
+
+  /**
+   * Place the call through the Calls SDK — through `CallInitiationUtils.initiateCall`, the one
+   * place the Kit places a call (the Android kit's `CallInitiationUtils.initiateUserCall`).
+   *
+   * That helper owns everything easy to get wrong at a call site: the `sessionSettings` the
+   * caller's session is PREPARED with (`sessionType`, and `isPeerCall: true` for a 1:1 — see its
+   * `sessionSettingsFor` for why both can only land there), reading `result.error` because
+   * `initiateCall` never rejects, and pouring the POJO into a `CometChat.Call`. Call Logs' redial
+   * and the sample app's user details go through the same helper, so the three cannot drift
+   * again.
+   *
+   * A failure — no network, a rejected request, SESSION_ALREADY_ACTIVE from the server's own
+   * busy check, USER_NOT_LOGGED_IN (CallingExtension's Calls SDK login did not happen), or no
+   * Calls SDK installed — surfaces as `ccCallFailed` and `onError`.
+   *
+   * The caller is ALREADY in its own session when this resolves: initiateCall prepares the new
+   * session itself (the signalling-only join), which keeps the caller from sitting outside a room
+   * it created (IOS-12). The outgoing screen's own `connect(sessionId)` is therefore a no-op for
+   * this session by design; the MEDIA join happens when the callee accepts and
+   * CometChatOngoingCall mounts CometChatCalls.Component.
+   */
+  const initiateWithCallsSDK = (
+    type: any,
+    receiverID: string,
+    receiverType: string
+  ): Promise<InitiateCallOutcome> =>
+    CallInitiationUtils.initiateCall({
+      receiverId: receiverID,
+      receiverType,
+      callType: type,
+      receiver: user ?? group,
+      sender: loggedInUser.current,
+    });
 
   /**
    * Initiates a call based on the provided call type.
@@ -147,53 +218,31 @@ export const CometChatCallButtons = (props: CometChatCallButtonsInterface): JSX.
     if (type == CallTypeConstants.audio || type == CallTypeConstants.video) {
       var receiverID = user ? user.getUid() : group ? group.getGuid() : undefined;
       var callType = type;
-      // For group calls, send a custom meeting message.
+      // For group calls, send a custom meeting message (shared with Call Logs' redial).
       if (group) {
-        // A call invite is worth nothing once it is late, so it never joins the offline queue.
-        // Queued, the send stays unanswered until the connection returns, and the `.then` below
-        // would then open the outgoing-call screen and invite the whole group minutes after the
-        // tap, with a push, without the user asking. Refuse it now instead, the way a refused
-        // `initiateCall` is refused. (Android 6.3.0 queues it - parity gap recorded on purpose.)
-        if (isOfflineOn() && sdkConnected() === false) {
-          const offlineError = new CometChat.CometChatException({
-            code: "ERROR_NO_INTERNET",
-            name: "ERROR_NO_INTERNET",
-            message: "A call cannot be started without a connection.",
-          });
-          // `{ error }`, the shape the kit's own `ccCallFailed` listener takes (CometChatOutgoingCall.tsx:198).
+        // Never queue a group call invite while offline (ENG-57334; see groupCallOfflineRefusal).
+        // Checked BEFORE the in-flight guard: a send the queue holds keeps the guard set, and an
+        // offline press must still be reported rather than silently ignored.
+        const offlineError = groupCallOfflineRefusal();
+        if (offlineError) {
+          // `{ error }`, the shape the kit's own `ccCallFailed` listener takes (CometChatOutgoingCall).
           CometChatUIEventHandler.emitCallEvent(CallUIEvents.ccCallFailed, { error: offlineError });
           onError && onError(offlineError);
           return;
         }
-        let customData = {
-          callType: callType,
-          sessionId: receiverID,
-        };
-        let customMessage: CometChat.CustomMessage = new CometChat.CustomMessage(
-          receiverID,
-          CometChat.RECEIVER_TYPE.GROUP,
-          MessageTypeConstants.meeting,
-          customData
-        );
-        customMessage.setCategory(CometChat.CATEGORY_CUSTOM as CometChat.MessageCategory);
-        customMessage.setMuid(String(getUnixTimestampInMilliseconds()));
-        customMessage.setSender(loggedInUser.current);
-        customMessage.setReceiver(group);
-        customMessage.setMetadata({
-          ...customMessage.getMetadata(),
-          incrementUnreadCount: true,
-          pushNotification: MessageTypeConstants.meeting,
-        });
-        customMessage.shouldUpdateConversation(true);
-        customMessage.setMetadata({ incrementUnreadCount: true });
-        customMessage.setCustomData(customData);
-        CometChatUIKit.sendCustomMessage(customMessage)
+        if (groupSendInFlight.current) return;
+        groupSendInFlight.current = true;
+        CometChatUIKit.sendCustomMessage(
+          buildGroupMeetingMessage(group, callType, loggedInUser.current)
+        )
           .then((res) => {
+            groupSendInFlight.current = false;
             outGoingCall.current = res as CometChat.CustomMessage;
             setShowOutgoingCallScreen(true);
             CometChatUIEventHandler.emitCallEvent(CallUIEvents.ccOutgoingCall, { call: res });
           })
           .catch((rej) => {
+            groupSendInFlight.current = false;
             if (isQuietRejection(rej)) return; // the session ended or the cache was reset: nothing to report
             console.log("custom msg error", rej);
             onError && onError(rej);
@@ -206,23 +255,36 @@ export const CometChatCallButtons = (props: CometChatCallButtonsInterface): JSX.
           : undefined;
         if (!receiverID || !receiverType) return;
 
-        var call = new CometChat.Call(receiverID, callType, receiverType, CometChat.CATEGORY_CALL);
+        // Nothing in the new flow sets a Chat SDK active call, so this is the only busy check
+        // there is. It runs before anything is created, because the far side starts ringing
+        // the moment the call exists.
+        if (isAlreadyInACall()) {
+          console.log("[CometChatCallButtons] already on a call; not placing another");
+          return;
+        }
 
-        CometChat.initiateCall(call).then(
-          (initiatedCall) => {
-            outGoingCall.current = initiatedCall;
-            setDisableButton(true);
-            setShowOutgoingCallScreen(true);
-            CometChatUIEventHandler.emitCallEvent(CallUIEvents.ccOutgoingCall, {
-              call: outGoingCall.current,
-            });
-          },
-          (error) => {
-            console.log("Call initialization failed with exception:", error);
-            CometChatUIEventHandler.emitCallEvent(CallUIEvents.ccCallFailed, { call });
-            onError && onError(error);
-          }
-        );
+        // The state contract is unchanged whichever SDK places the call: outGoingCall.current
+        // holds a CometChat.Call, showOutgoingCallScreen goes true, ccOutgoingCall carries the
+        // call. CometChatOutgoingCall and the sample apps read exactly those three.
+        const onInitiated = (initiatedCall: CometChat.Call) => {
+          outGoingCall.current = initiatedCall;
+          setDisableButton(true);
+          setShowOutgoingCallScreen(true);
+          CometChatUIEventHandler.emitCallEvent(CallUIEvents.ccOutgoingCall, {
+            call: outGoingCall.current,
+          });
+        };
+
+        const onInitiateFailed = (error: any, call: CometChat.Call) => {
+          console.log("Call initialization failed with exception:", error);
+          CometChatUIEventHandler.emitCallEvent(CallUIEvents.ccCallFailed, { call });
+          onError && onError(error);
+        };
+
+        initiateWithCallsSDK(callType, receiverID, receiverType).then((outcome) => {
+          if (outcome.kind === "initiated") onInitiated(outcome.call);
+          else onInitiateFailed(outcome.error, outcome.call);
+        });
       }
     } else {
       console.log(
@@ -267,6 +329,72 @@ export const CometChatCallButtons = (props: CometChatCallButtonsInterface): JSX.
     makeCall(CallTypeConstants.video);
   };
 
+  /**
+   * Withdraw the outgoing call this user placed — the hang-up on the outgoing call screen.
+   *
+   * Two things changed here, and both are deliberate.
+   *
+   * It goes through `CometChatCalls.endCall(sessionId, 'cancelled')` instead of the deprecated
+   * `CometChat.rejectCall(sessionId, CALL_STATUS.CANCELLED)`. `endCall` also tears down the
+   * local session before it makes its request — the caller's prepare, still in flight while it
+   * rings — so the cancel stops this device looking busy to itself as well as stopping the
+   * callee's phone. There is no second route any more: wave 1 kept the deprecated `rejectCall`
+   * for a call its Chat SDK fallback had placed, and with that fallback gone every call this
+   * component places is a Calls SDK call, so the `initiatedWithCallsSdk` ref that remembered
+   * which is gone too.
+   *
+   * And the UI is dismissed FIRST, with ccCallRejected emitted locally rather than from inside
+   * the request's `then`. That is RN-BUG-22: emitting only on success left the user stuck on a
+   * dead call screen whenever the request failed — which post-migration is the NORMAL outcome
+   * of the deprecated call, since the Chat SDK has no record of a call the Calls SDK created.
+   * Hanging up is a local action and must not depend on a network call. The event therefore
+   * carries the local call object rather than the server's echo of it; it is the same
+   * `CometChat.Call` the ccOutgoingCall event carried, with its status set to cancelled.
+   *
+   * ## The session has to be given up BEFORE the request, and awaited
+   *
+   * The sentence above — "`endCall` also tears down the local session before it makes its
+   * request" — was half right in a way that cost three tickets. `endCall` does tear the session
+   * down, but when it finds one for the call being ended it ALSO stops there: it broadcasts the
+   * status into the conference, leaves, and returns `{ error: null }` WITHOUT making its
+   * `PUT /calls/{sessionId}`. A caller that is merely ringing always has such a session, because
+   * `CometChatOutgoingCall.connectForRinging` prepared one — so every cancel this component sent
+   * reported success and told the server nothing, and the callee's phone went on ringing until
+   * something else noticed (5s on Android, 10-25s on iOS: ENG-41340 / ENG-41343 / ENG-41350).
+   *
+   * `endRingingCall` is what makes the request happen: it gives the prepared session up and
+   * AWAITS it before calling `endCall`. The await is the point —
+   * `CometChatOutgoingCall.releasePreparedSession` has already called the SDK's static
+   * `leaveSession()` by now, but that one returns before doing anything. Its own doc carries the
+   * full mechanism and the safety rule it defers to.
+   *
+   * The UI is dismissed above this, synchronously, exactly as before: the await delays only the
+   * network call, never the user's own screen.
+   */
+  const cancelOutgoingCall = (call?: CometChat.Call) => {
+    const sessionId = call?.getSessionId?.();
+
+    try {
+      call?.setStatus?.(CometChat.CALL_STATUS.CANCELLED);
+    } catch (e) {
+      // A custom `call` prop that is not a Call model. Nothing depends on the status locally.
+    }
+    CometChatUIEventHandler.emitCallEvent(CallUIEvents.ccCallRejected, { call });
+
+    if (!sessionId) return;
+
+    // Not awaited by this component: hanging up stays a local action (RN-BUG-22) and nothing on
+    // screen waits for the result. `CallInitiationUtils.endCall` is `endRingingCall` and never
+    // rejects; a failure comes back as `error` on the result, which is why there is no `.catch`
+    // here doing the reporting.
+    void CallInitiationUtils.endCall(sessionId, "cancelled").then((result) => {
+      if (result?.error) {
+        console.log("[CometChatCallButtons] endCall(cancelled) failed", result.error);
+        onError && onError(result.error);
+      }
+    });
+  };
+
   // Set up event listeners and logged-in user on mount.
   useEffect(() => {
     CometChat.getLoggedinUser()
@@ -275,29 +403,27 @@ export const CometChatCallButtons = (props: CometChatCallButtonsInterface): JSX.
         onError && onError(rej);
       });
 
-    CometChat.addCallListener(
-      listenerId,
-      new CometChat.CallListener({
-        onIncomingCallReceived: (call: CometChat.Call) => {
-          incomingCall.current = call;
-          setDisableButton(true);
-          setCallReceived(call);
-        },
-        onOutgoingCallAccepted: (call: CometChat.Call) => {
-          console.log("call accepted");
-        },
-        onOutgoingCallRejected: (call: CometChat.Call) => {
-          setShowOutgoingCallScreen(false);
-          outGoingCall.current = undefined;
-          setDisableButton(false);
-        },
-        onIncomingCallCancelled: (call: CometChat.Call) => {
-          setCallReceived(undefined);
-          incomingCall.current = undefined;
-          setDisableButton(false);
-        },
-      })
-    );
+    // THERE IS NO CHAT SDK CALL LISTENER IN THIS COMPONENT ANY MORE, AND THE OUTGOING CALL
+    // SCREEN IS STILL DISMISSED ON A DECLINE. That second half is the part worth being sure
+    // about, because losing it is a stuck-call-screen regression (RN-BUG-22's twin).
+    //
+    // All four handlers it used to carry are gone:
+    // - onOutgoingCallAccepted only logged. The accept is handled where it belongs, in
+    //   CometChatOutgoingCall, which hands over to CometChatOngoingCall.
+    // - onIncomingCallReceived / onIncomingCallCancelled only toggled `disableButton` so the
+    //   user could not place a call while their own phone was ringing, and wrote to two pieces
+    //   of state nothing ever read. The busy gate (isAlreadyInACall) is the replacement for
+    //   "already on a call"; a merely RINGING incoming call deliberately no longer disables
+    //   these buttons, because a ring is a prepared session and treating a prepare as busy is
+    //   RN-BUG-15.
+    // - onOutgoingCallRejected closed the outgoing call screen when the CALLEE declined. That
+    //   job now belongs to CometChatOutgoingCall, which is signalling-joined to the call's own
+    //   session and emits `ccCallRejected` when it learns the call ended while ringing — and
+    //   the ccCallRejected handler below is what already cleared this screen for a cancel, so
+    //   the dismissal routes through a contract that was always here rather than a new
+    //   listener. Read onRemoteEnded in CometChatOutgoingCall before relying on the
+    //   promptness: on a decline it depends on the backend closing the room, and the 45-second
+    //   ring deadline is the backstop that guarantees the screen comes down at all.
     CometChatUIEventHandler.addCallListener(listenerId, {
       ccCallRejected: (call: CometChat.Call) => {
         outGoingCall.current = undefined;
@@ -311,10 +437,7 @@ export const CometChatCallButtons = (props: CometChatCallButtonsInterface): JSX.
       },
     });
 
-    checkActiveCallOnly();
-
     return () => {
-      CometChat.removeCallListener(listenerId);
       CometChatUIEventHandler.removeCallListener(listenerId);
     };
   }, []);
@@ -351,18 +474,7 @@ export const CometChatCallButtons = (props: CometChatCallButtonsInterface): JSX.
       {showOutgoingCallScreen && (
         <CometChatOutgoingCall
           call={outGoingCall.current}
-          onEndCallButtonPressed={(call) => {
-            CometChat.rejectCall(call?.getSessionId(), CometChat.CALL_STATUS.CANCELLED).then(
-              (rejectedCall) => {
-                CometChatUIEventHandler.emitCallEvent(CallUIEvents.ccCallRejected, {
-                  call: rejectedCall,
-                });
-              },
-              (err) => {
-                onError && onError(err);
-              }
-            );
-          }}
+          onEndCallButtonPressed={(call) => cancelOutgoingCall(call)}
           {...(callSettingsBuilder
             ? {
                 callSettingsBuilder: callSettingsBuilder(
